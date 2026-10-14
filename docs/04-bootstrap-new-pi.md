@@ -99,9 +99,20 @@ Type `exit` to leave.
 
 Next: if this is the first rig ever, create the deploy key and vault ([05](./05-deploy-key-and-vault.md)). Otherwise go straight to [06-deploy-the-app.md](./06-deploy-the-app.md).
 
-## Optional: switch off password login
+## Two ways in
 
-Once key login works, you can make the Pi refuse passwords altogether. Then nobody can get in by guessing the Imager password.
+After bootstrap the rig accepts **both**:
+
+| Who | How |
+|---|---|
+| People | `ssh pi@npec-rig-01.local` (or `pi@<its IP>`) and the password from Imager, as before. No keys needed. |
+| Ansible (`make ...`) | The fleet key `~/.ssh/npec_fleet_ed25519`, without a password. |
+
+This is the setup we use in the lab for now. Keep the Imager password in the team password manager.
+
+## Later, not now: switch off password login
+
+Only when everyone who needs to log in has a key. After this, the password no longer works over SSH (it still works for `sudo` and on a screen and keyboard), so nobody can get in by guessing it.
 
 **Before you do this, back up `~/.ssh/npec_fleet_ed25519`.** Afterwards, if you lose that file, the only way back in is to re-image the SD card.
 

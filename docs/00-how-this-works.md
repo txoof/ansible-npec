@@ -55,7 +55,7 @@ This repo uses two different keys:
 The fleet key has **no passphrase**, so playbooks run without asking you for anything. That also means anyone who copies the file can log in to every rig. So:
 
 - never email it, commit it, or put it on a shared drive;
-- **do** keep a backup copy (a USB stick in a drawer, or your team's password manager). If you lose it after [`make harden-ssh`](./04-bootstrap-new-pi.md#optional-switch-off-password-login), the only way back in is to re-image the SD cards.
+- **do** keep a backup copy (a USB stick in a drawer, or your team's password manager). If you lose it after [`make harden-ssh`](./04-bootstrap-new-pi.md#later-not-now-switch-off-password-login), the only way back in is to re-image the SD cards.
 
 ## The vault
 

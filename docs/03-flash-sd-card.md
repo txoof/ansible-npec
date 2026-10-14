@@ -49,6 +49,8 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 Turn on **Enable SSH** and choose **Use password authentication**.
 
+> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts *only* that key: nobody can log in with the password, and `make bootstrap` cannot reach it. If that happened, re-flash the card with password authentication selected.
+
 `make bootstrap` logs in once with this password, installs the fleet key, and from then on Ansible uses the key.
 
 <details><summary>Advanced: use public-key authentication instead</summary>

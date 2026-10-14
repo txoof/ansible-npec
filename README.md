@@ -26,7 +26,7 @@ Everything runs through `make` commands. Run `make` on its own to list them. New
 | 9 | Check health | `make health HOST=npec-rig-01` | [Health](docs/07-health-checks.md) |
 | 10 | Later: updates | `make update-app`, `make update-os` | [Updates](docs/08-updates.md) |
 
-Optional, after step 6: `make harden-ssh HOST=npec-rig-01` turns password SSH off.
+After bootstrap people still log in with the Imager password, and Ansible uses its key: [two ways in](docs/04-bootstrap-new-pi.md#two-ways-in). `make harden-ssh` (password SSH off) exists for later, but is not part of the normal setup.
 
 ## Targeting rigs
 
