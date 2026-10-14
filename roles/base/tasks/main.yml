@@ -27,16 +27,11 @@
     state: absent
 
 # Skipped when the rig was given as an IP address (make ... IP=): Imager already set the name.
+# The inventory name must match the Imager hostname: cloud-init (manage_etc_hosts: true in
+# Imager's user-data) rewrites /etc/hosts from it at every boot, so /etc/hosts is left alone.
 - name: Set the hostname to {{ inventory_hostname }}
   ansible.builtin.hostname:
     name: "{{ inventory_hostname }}"
-  when: inventory_hostname is not match('^[0-9.]+$')
-
-- name: Point the hostname at 127.0.1.1 in /etc/hosts
-  ansible.builtin.lineinfile:
-    path: /etc/hosts
-    regexp: '^127\.0\.1\.1\s'
-    line: "127.0.1.1\t{{ inventory_hostname }}"
   when: inventory_hostname is not match('^[0-9.]+$')
 
 - name: Set the timezone to {{ npec_timezone }}

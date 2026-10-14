@@ -67,7 +67,7 @@ make <target> [HOST=npec-rig-01 | IP=192.168.1.50] [BATCH=1] [ARGS="--check --di
 
 ## Requirements
 
-- Control node: macOS, or Windows 11 with WSL2 (Ubuntu). Ansible (ansible-core 2.19 or newer), `sshpass` (for bootstrap only), `git`, `make`. macOS ships GNU make 3.81; the Makefile avoids features newer than that.
+- Control node: macOS, or Windows 11 with WSL2 (Ubuntu). Ansible (tested with ansible-core 2.19.14 and 2.21.5), `sshpass` (for bootstrap only), `git`, `make`. macOS ships GNU make 3.81; the Makefile avoids features newer than that.
 - Rigs: Raspberry Pi 5 with Raspberry Pi OS Lite 64-bit (trixie), Arducam 64MP camera on CAM0, optional Hailo AI HAT+.
 
 ## Developing this repo

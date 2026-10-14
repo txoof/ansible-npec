@@ -1,9 +1,9 @@
 ---
 # Follows https://www.raspberrypi.com/documentation/computers/ai.html (trixie).
 # hailo-all and hailo-h10-all conflict: install only the one that matches the board.
-- name: Install dkms (builds the Hailo PCIe driver)
+- name: Install dkms and kernel headers (to build the Hailo PCIe driver)
   ansible.builtin.apt:
-    name: dkms
+    name: [dkms, linux-headers-rpi-2712]
     state: present
     update_cache: true
     cache_valid_time: 3600

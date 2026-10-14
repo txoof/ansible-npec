@@ -27,8 +27,7 @@
       ansible.builtin.ping:
 
     - name: Check sudo works without a password
-      ansible.builtin.command: "true"
-      become: true
+      ansible.builtin.command: sudo -n true
       changed_when: false
 
     - name: Next step

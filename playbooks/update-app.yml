@@ -9,7 +9,7 @@
   hosts: "{{ target_hosts | default('rigs') }}"
   become: true
   serial: "{{ update_batch | default(3) }}"
-  max_fail_percentage: "{{ npec_update_max_fail_percent | default(0) }}"
+  max_fail_percentage: 0
   vars:
     npec_rig_git_update: true
   roles:

@@ -62,10 +62,9 @@ npec_rig_env: {}
 # --- Reboots and updates -------------------------------------------------------------------
 # May a playbook reboot a rig when config.txt or the kernel changed? If false it only says so.
 npec_allow_reboot: true
-# How many rigs make update-os / make update-app handle at once (make ... BATCH=1 to change).
-update_batch: 3
-# Stop the update if more than this share of a batch fails.
-npec_update_max_fail_percent: 0
+# Batch size for update-os / update-app / reboot is NOT set here: Ansible reads "serial" before
+# it reads these files. Default 3; change it per run with make ... BATCH=1
+# (raw: -e update_batch=1). Any unhealthy rig stops the run before the next batch.
 
 # --- Health check thresholds ---------------------------------------------------------------
 npec_health_disk_warn_percent: 85   # WARN when / or the data dir is fuller than this

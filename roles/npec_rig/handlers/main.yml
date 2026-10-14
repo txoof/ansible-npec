@@ -1,20 +1,6 @@
 ---
-# Handlers run at the end of the play, in this order: restart the app, then reboot if needed.
-- name: Restart npec-rig
-  ansible.builtin.systemd_service:
-    name: npec-rig
-    state: restarted
-    daemon_reload: true
-  notify: Wait for npec-rig
-
-- name: Wait for npec-rig
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
-  register: npec_rig_up
-  until: npec_rig_up.status == 200
-  retries: 30
-  delay: 2
-
+# Handlers run at the end of the play in this order: reboot first if camera/Hailo settings
+# changed (the app needs the overlay loaded to answer), then restart the app and wait for it.
 - name: Stop npec-rig before reboot
   ansible.builtin.systemd_service:
     name: npec-rig
@@ -35,3 +21,18 @@
     msg: "This rig needs a reboot to apply camera/Hailo changes. Run: make reboot HOST={{ inventory_hostname }}"
   listen: Reboot rig
   when: not (npec_allow_reboot | bool)
+
+- name: Restart npec-rig
+  ansible.builtin.systemd_service:
+    name: npec-rig
+    state: restarted
+    daemon_reload: true
+  notify: Wait for npec-rig
+
+- name: Wait for npec-rig
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
+  register: npec_rig_up
+  until: npec_rig_up.status == 200
+  retries: 30
+  delay: 2
