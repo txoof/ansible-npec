@@ -60,7 +60,7 @@ docs/
   02-control-node-windows.md  WSL2 Ubuntu install, apt pipx/sshpass/git, cloning inside WSL home (not /mnt/c), mDNS/IP caveat + mirrored networking
   03-flash-sd-card.md         Imager on Mac/Win: device Pi 5, OS Lite 64-bit, customisation (hostname npec-rig-NN, user pi + known password,
                               Wi-Fi + country NL, locale/tz, **enable SSH with password auth**), how to find IP
-  04-bootstrap-new-pi.md      add host to inventory, run bootstrap with -k -K, what it changes, verify key login, optional harden-ssh
+  04-onboard-a-new-pi.md      add host to inventory, run bootstrap with -k -K, what it changes, verify key login, optional harden-ssh
   05-deploy-key-and-vault.md  create GitHub deploy key (read-only), ansible-vault create/edit, vault password file; "If the repo becomes public" section
   06-deploy-the-app.md        site.yml, limiting to one host (--limit), check mode (--check --diff), first reboot
   07-health-checks.md         health.yml output explained, what each field means, what to do

@@ -24,7 +24,7 @@ pipx ensurepath
 Close the Ubuntu window and open it again so `pipx ensurepath` takes effect.
 
 - **pipx** installs Python programs (like Ansible) in their own little box.
-- **sshpass** lets Ansible type the SSH password during the very first login to a new Pi (`make bootstrap`).
+- **sshpass** lets Ansible type the SSH password during the very first login to a new Pi (`make onboard`).
 
 ## 3. Install Ansible
 

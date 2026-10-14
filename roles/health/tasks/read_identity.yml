@@ -1,0 +1,26 @@
+---
+# Who is this Pi? Sets:
+#   rig_serial_seen    board serial number: the Pi's identity, never changes
+#   rig_eth_mac_seen   MAC address of eth0 (fixed on the board, readable with no cable)
+#   rig_wlan_mac_seen  MAC address of wlan0
+#   rig_iface_seen     the interface it uses to reach the network right now (eth0 or wlan0)
+# Used by onboard.yml (to refuse duplicates) and health (to spot an address that moved).
+- name: Read the serial number, MAC addresses and active interface
+  ansible.builtin.shell:
+    cmd: |
+      echo "serial=$(tr -d '\0' < /sys/firmware/devicetree/base/serial-number 2>/dev/null)"
+      echo "eth=$(cat /sys/class/net/eth0/address 2>/dev/null)"
+      echo "wlan=$(cat /sys/class/net/wlan0/address 2>/dev/null)"
+      echo "iface=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')"
+  register: rig_identity_raw
+  changed_when: false
+  failed_when: false
+
+- name: Remember the identity
+  vars:
+    rig_id_out: "{{ rig_identity_raw.stdout | default('') }}"
+  ansible.builtin.set_fact:
+    rig_serial_seen: "{{ (rig_id_out | regex_search('serial=(\\S*)', '\\1') or ['']) | first | lower }}"
+    rig_eth_mac_seen: "{{ (rig_id_out | regex_search('eth=(\\S*)', '\\1') or ['']) | first | lower }}"
+    rig_wlan_mac_seen: "{{ (rig_id_out | regex_search('wlan=(\\S*)', '\\1') or ['']) | first | lower }}"
+    rig_iface_seen: "{{ (rig_id_out | regex_search('iface=(\\S*)', '\\1') or ['']) | first }}"

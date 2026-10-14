@@ -1,4 +1,25 @@
 ---
+# First: is this really the rig we think it is? With DHCP, an address can move to another Pi.
+- name: Check the rig's identity
+  ansible.builtin.import_tasks: read_identity.yml
+
+- name: Compare the serial number with the inventory
+  ansible.builtin.set_fact:
+    health_info: >-
+      {{ health_info | combine({'serial': rig_serial_seen, 'eth0_mac': rig_eth_mac_seen,
+                                'wlan0_mac': rig_wlan_mac_seen, 'network': rig_iface_seen}) }}
+    health_fail: >-
+      {{ health_fail
+         + (['WRONG PI: ' ~ ansible_host | default(inventory_hostname) ~ ' is serial ' ~ rig_serial_seen
+             ~ ', inventory says ' ~ rig_serial ~ '. Its address changed: fix inventory/hosts.yml']
+            if rig_serial is defined and rig_serial_seen and rig_serial | string | lower != rig_serial_seen
+            else []) }}
+    health_warn: >-
+      {{ health_warn
+         + (['not onboarded (no serial in inventory/hosts.yml): make onboard NAME=' ~ inventory_hostname
+             ~ ' IP=' ~ ansible_host | default('?')]
+            if rig_serial is not defined and inventory_hostname is not match('^[0-9.]+$') else []) }}
+
 - name: Read uptime, throttling, temperature, disk, memory and failed units
   ansible.builtin.shell:
     cmd: |
@@ -79,8 +100,8 @@
 
 - name: Note the app version
   vars:
-    health_deployed: "{{ health_git.stdout | default('') | regex_search('deployed=(\\w+)', '\\1') | first | default('') }}"
-    health_upstream: "{{ health_git.stdout | default('') | regex_search('upstream=(\\w+)', '\\1') | first | default('') }}"
+    health_deployed: "{{ (health_git.stdout | default('') | regex_search('deployed=(\\w+)', '\\1') or ['']) | first }}"
+    health_upstream: "{{ (health_git.stdout | default('') | regex_search('upstream=(\\w+)', '\\1') or ['']) | first }}"
   ansible.builtin.set_fact:
     health_info: >-
       {{ health_info | combine({'app_commit': health_deployed[:7] if health_deployed else 'none',
@@ -106,6 +127,6 @@
     health_info: >-
       {{ health_info | combine({'hailo':
            'disabled' if not npec_hailo_enabled
-           else ((health_hailo.stdout | regex_search('Firmware Version:\s*(.+)', '\1') | first | default('present'))
+           else (((health_hailo.stdout | default('') | regex_search('Firmware Version:\s*(.+)', '\1')) or ['present']) | first
                  | trim | regex_replace('^', 'fw ')
                  if health_hailo.rc | default(1) == 0 else 'absent')}) }}

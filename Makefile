@@ -57,7 +57,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible setup ping bootstrap harden-ssh deploy deploy-check health health-api \
+.PHONY: help check-ansible setup onboard ping bootstrap harden-ssh deploy deploy-check health health-api \
 	health-system update-os update-app reboot vault-create vault-edit forget-host lint
 
 help: ## Show this list
@@ -82,7 +82,12 @@ setup: ## Install the Ansible collections and check the tools are there
 ping: check-ansible ## Check Ansible can log in to the rig(s)
 	$(ANSIBLE) $(PING_TARGET) $(VAULT_ARG) -m ansible.builtin.ping $(ARGS)
 
-bootstrap: check-ansible ## First contact with a new Pi: password login -> key login (asks the Imager password)
+onboard: check-ansible ## Add a new Pi to the fleet: make onboard NAME=npec-rig-01 IP=10.248.49.102
+	@if [ -z "$(NAME)" ] || [ -z "$(IP)" ]; then \
+		echo "Usage: make onboard NAME=npec-rig-01 IP=10.248.49.102  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
+	$(ANSIBLE_PLAYBOOK) $(VAULT_ARG) playbooks/onboard.yml -e rig_name=$(NAME) -e rig_ip=$(IP) -k -K $(ARGS)
+
+bootstrap: check-ansible ## Only the key setup (password -> key), without adding to the inventory; onboard does this too
 	$(NEED_TARGET)
 	$(PLAY) playbooks/bootstrap.yml -k -K
 

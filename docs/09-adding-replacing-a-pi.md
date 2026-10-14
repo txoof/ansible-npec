@@ -1,57 +1,62 @@
-# 9. Adding or replacing a Pi
+# 9. Adding, renaming or replacing a Pi
+
+Every rig is one line in [`inventory/hosts.yml`](../inventory/hosts.yml): its name, its IP address, its board serial number and its two MAC addresses. `make onboard` writes that line ([04](./04-onboard-a-new-pi.md)). After any change to the file, share it: `git add inventory/hosts.yml && git commit -m "..." && git push`.
 
 ## Add a new rig
 
-1. Flash the card ([03](./03-flash-sd-card.md)) with the next free name, e.g. `npec-rig-04`.
-2. Add it to [`inventory/hosts.yml`](../inventory/hosts.yml).
-3. `make bootstrap HOST=npec-rig-04` ([04](./04-bootstrap-new-pi.md)).
+1. Flash the card ([03](./03-flash-sd-card.md)).
+2. `make onboard NAME=npec-rig-04 IP=<its IP>` ([04](./04-onboard-a-new-pi.md)). Label the case.
+3. Commit `inventory/hosts.yml`, and send IT the "For IT" line for a fixed address.
 4. `make deploy HOST=npec-rig-04` ([06](./06-deploy-the-app.md)).
 5. `make health HOST=npec-rig-04`.
 
-## Rename a rig (wrong name typed in Imager)
+## A rig got a new IP address
 
-No need to re-flash. Give the rig its proper name in [`inventory/hosts.yml`](../inventory/hosts.yml), using its IP address because the old name is still in use:
-
-```yaml
-        npec-rig-05:
-          ansible_host: 10.248.49.102
-```
-
-Then rename it:
+Without a DHCP reservation a rig can get a new IP. Then `make` says the rig is `UNREACHABLE`, or `make health` says `FAIL  WRONG PI` (another Pi now has the old IP). Find the new IP ([how](./03-flash-sd-card.md#finding-the-pis-ip-address)) and run onboard again with the **same name**:
 
 ```sh
-make deploy HOST=npec-rig-05 ARGS="--tags hostname"
+make onboard NAME=npec-rig-04 IP=10.248.49.130
 ```
 
-This changes the hostname, `/etc/hosts`, and the `hostname:` line in `user-data` on the boot partition. The last one matters: Imager's first-boot setup (cloud-init) reapplies that name at every boot, so without it the old name would come back after a reboot. A full `make deploy` does the same rename as part of the base setup.
+The serial number proves it is the same Pi, so onboard just updates the IP in its line. Then commit `inventory/hosts.yml`. To stop this happening, ask IT for a DHCP reservation (the "For IT" line onboard prints).
 
-From now on the rig answers to `npec-rig-05.local`. You can keep `ansible_host` as the IP, or change it to `npec-rig-05.local`.
+## Rename a rig
 
-## Re-image a rig (new SD card, same name)
+Names are tied to the serial number, so onboard refuses to give a known Pi a second name. To rename `npec-rig-04` to `npec-rig-07`:
 
-A freshly flashed Pi has a new SSH *host key* (its ID card). Your computer remembers the old one and refuses to connect, with **"REMOTE HOST IDENTIFICATION HAS CHANGED"**. That is a safety feature; after a re-image it is expected.
+1. Delete the `npec-rig-04:` line from [`inventory/hosts.yml`](../inventory/hosts.yml).
+2. `make onboard NAME=npec-rig-07 IP=<its IP>`.
+3. Commit `inventory/hosts.yml`, relabel the case, and tell IT the new name.
+
+A typo in Imager's hostname needs nothing of this: onboarding renames the Pi to `NAME` anyway.
+
+## Re-image a rig (new SD card or fresh install, same Pi)
+
+A freshly flashed card gives the Pi a new SSH *host key* (its ID card). Your computer remembers the old one and refuses to connect with **"REMOTE HOST IDENTIFICATION HAS CHANGED"**. After a re-image that is expected.
 
 1. Save anything you need from the old card (photos in `/var/lib/npec-rig`) **before** flashing.
-2. Flash the card with the **same hostname** and the same user `pi`.
-3. Forget the old host key:
+2. Flash the card ([03](./03-flash-sd-card.md)).
+3. Forget the old host key, then onboard with the **same name**:
    ```sh
-   make forget-host HOST=npec-rig-04
-   make forget-host IP=192.168.1.54     # also, if you ever used its IP
+   make forget-host IP=10.248.49.102
+   make onboard NAME=npec-rig-04 IP=10.248.49.102
+   make deploy HOST=npec-rig-04
    ```
    <details><summary>Without make</summary>
 
    ```sh
-   ssh-keygen -R npec-rig-04
-   ssh-keygen -R npec-rig-04.local
-   ssh-keygen -R 192.168.1.54
+   ssh-keygen -R 10.248.49.102
+   ansible-playbook playbooks/onboard.yml -e rig_name=npec-rig-04 -e rig_ip=10.248.49.102 -k -K
+   ansible-playbook playbooks/site.yml --limit npec-rig-04
    ```
    </details>
-4. `make bootstrap HOST=npec-rig-04` (password from Imager again), then `make deploy HOST=npec-rig-04`.
 
-## Swap hardware but keep the card
+The serial number has not changed, so onboard recognises the Pi and keeps its name.
 
-Moving the SD card to a different Pi 5 keeps the host key and everything else. If the new Pi gets a different IP and you use IPs in the inventory, update `ansible_host`.
+## Swap the card into a different Pi
+
+The card keeps its host key, but the board (and so the serial) is different: `make health` says `FAIL  WRONG PI`. Treat it as a new rig: delete the old line from `inventory/hosts.yml`, then `make onboard` with the name you want.
 
 ## Retire a rig
 
-Remove it from [`inventory/hosts.yml`](../inventory/hosts.yml) and run `make forget-host HOST=<name>`.
+Delete its line from [`inventory/hosts.yml`](../inventory/hosts.yml), run `make forget-host IP=<its IP>`, commit, and tell IT the reservation can go.

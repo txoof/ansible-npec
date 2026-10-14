@@ -19,7 +19,7 @@ You type `make ...` on your computer. Ansible logs in to each rig over SSH and m
 
 - **Control node**: your own computer (a Mac, or Windows with WSL2). Ansible runs here. Nothing has to be installed on the rigs except what Raspberry Pi OS already has.
 - **Rig**: one Raspberry Pi 5 with a camera, running the NPEC camera rig app.
-- **Inventory**: the list of rigs, in [`inventory/hosts.yml`](../inventory/hosts.yml). Each rig has a name (`npec-rig-01`) and, if needed, an address.
+- **Inventory**: the list of rigs, in [`inventory/hosts.yml`](../inventory/hosts.yml). One line per rig: its name (`npec-rig-01`), its IP address, and its board serial number and MAC addresses, so the same Pi is never listed twice. `make onboard` writes the line for you.
 - **group_vars**: settings that apply to every rig, in [`inventory/group_vars/all/main.yml`](../inventory/group_vars/all/main.yml): user name, timezone, camera overlay, app branch, health thresholds. Every setting has a comment.
 - **Playbook**: a file in [`playbooks/`](../playbooks) that says what to do, for example "install the app" (`site.yml`) or "check health" (`health.yml`). You normally don't run these directly: `make` runs them for you.
 - **Role**: a reusable group of steps inside [`roles/`](../roles), such as `camera` or `npec_rig`. Playbooks are built from roles.
@@ -49,13 +49,13 @@ This repo uses two different keys:
 
 | key | lives where | what it does |
 |---|---|---|
-| **Fleet key** `~/.ssh/npec_fleet_ed25519` | your computer (private), every rig (public) | lets Ansible (and you) log in to the rigs. `make bootstrap` creates it the first time. |
+| **Fleet key** `~/.ssh/npec_fleet_ed25519` | your computer (private), every rig (public) | lets Ansible (and you) log in to the rigs. `make onboard` creates it the first time. |
 | **Deploy key** `npec_deploy_key` | the vault (private), GitHub (public) | lets each rig *read* the private app repo. It cannot change anything there. See [05](./05-deploy-key-and-vault.md). |
 
 The fleet key has **no passphrase**, so playbooks run without asking you for anything. That also means anyone who copies the file can log in to every rig. So:
 
 - never email it, commit it, or put it on a shared drive;
-- **do** keep a backup copy (a USB stick in a drawer, or your team's password manager). If you lose it after [`make harden-ssh`](./04-bootstrap-new-pi.md#later-not-now-switch-off-password-login), the only way back in is to re-image the SD cards.
+- **do** keep a backup copy (a USB stick in a drawer, or your team's password manager). If you lose it after [`make harden-ssh`](./04-onboard-a-new-pi.md#later-not-now-switch-off-password-login), the only way back in is to re-image the SD cards.
 
 ## The vault
 
@@ -65,7 +65,7 @@ The deploy key is a secret, but the rigs need it. Ansible keeps secrets in a **v
 
 1. Set up your computer: [Mac](./01-control-node-mac.md) or [Windows](./02-control-node-windows.md).
 2. [Flash an SD card](./03-flash-sd-card.md).
-3. [Bootstrap the Pi](./04-bootstrap-new-pi.md) (password login → key login).
+3. [Onboard the Pi](./04-onboard-a-new-pi.md): add it to the fleet list, set up key login, give it its name.
 4. [Create the deploy key and vault](./05-deploy-key-and-vault.md) (once for the whole fleet).
 5. [Deploy the app](./06-deploy-the-app.md).
 6. [Check health](./07-health-checks.md) and [update](./08-updates.md) from then on.

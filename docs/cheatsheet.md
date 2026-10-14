@@ -7,8 +7,9 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | List all targets | `make` |
 | One-time setup of this computer | `make setup` |
 | Can I reach the rigs? | `make ping` |
-| New Pi: password → key login | `make bootstrap HOST=npec-rig-04` |
-| … same, Pi not in inventory yet | `make bootstrap IP=192.168.1.54` |
+| Add a new Pi to the fleet | `make onboard NAME=npec-rig-04 IP=192.168.1.54` |
+| A rig got a new IP | `make onboard NAME=npec-rig-04 IP=<new IP>` (same name) |
+| Share the fleet list | `git add inventory/hosts.yml && git commit -m "..." && git push` |
 | Turn off password SSH (later, not now) | `make harden-ssh HOST=npec-rig-04` |
 | Dry run of a deploy | `make deploy-check HOST=npec-rig-04` |
 | Deploy one rig / all rigs | `make deploy HOST=npec-rig-04` / `make deploy` |

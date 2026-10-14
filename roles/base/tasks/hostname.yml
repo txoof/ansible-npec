@@ -1,0 +1,58 @@
+---
+# Rename the rig to its inventory name (skipped with make ... IP=, which has no name).
+# Used by site.yml (base) and onboard.yml.
+#
+# Imager's first-boot setup (cloud-init) re-applies the hostname and rewrites /etc/hosts at EVERY
+# boot, from a copy of user-data it cached on first boot (editing user-data alone does not help).
+# So once first boot is done, cloud-init is switched off. Wi-Fi/Ethernet settings live in
+# NetworkManager's netplan files (/etc/netplan/90-NM-*.yaml) and do not need cloud-init.
+- name: Rename the rig
+  when: inventory_hostname is not match('^[0-9.]+$')
+  block:
+    - name: Check for cloud-init
+      ansible.builtin.stat:
+        path: /etc/cloud
+      register: base_cloud_dir
+
+    - name: Wait for first-boot setup (cloud-init) to finish before switching it off
+      ansible.builtin.command: cloud-init status --wait
+      register: base_cloud_wait
+      changed_when: false
+      failed_when: base_cloud_wait.rc not in [0, 2]
+      when: base_cloud_dir.stat.exists
+
+    - name: Switch off cloud-init (first boot is done; stop it renaming the rig back)
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud-init.disabled
+        content: |
+          # Created by ansible-npec (roles/base/tasks/hostname.yml). Imager's first-boot setup is
+          # done; without this file cloud-init would reset the hostname at every boot.
+          # Delete this file to switch cloud-init back on.
+        owner: root
+        group: root
+        mode: "0644"
+      when: base_cloud_dir.stat.exists
+
+    - name: Set the hostname to the inventory name {{ inventory_hostname }}
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+      notify: Restart avahi
+
+    - name: Put the new name in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s'
+        line: "127.0.1.1 {{ inventory_hostname }} {{ inventory_hostname }}"
+
+    - name: Check for Imager's first-boot settings (user-data)
+      ansible.builtin.stat:
+        path: /boot/firmware/user-data
+      register: base_user_data
+
+    # Not read again while cloud-init is off, but keeps the card consistent for anyone reading it.
+    - name: Put the new name in user-data on the boot partition
+      ansible.builtin.lineinfile:
+        path: /boot/firmware/user-data
+        regexp: '^hostname:'
+        line: "hostname: {{ inventory_hostname }}"
+      when: base_user_data.stat.exists

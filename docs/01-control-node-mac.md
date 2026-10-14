@@ -32,7 +32,7 @@ pipx ensurepath
 ```
 
 - **pipx** installs Python programs (like Ansible) in their own little box so they don't break anything else.
-- **sshpass** lets Ansible type the SSH password for you during the very first login to a new Pi (`make bootstrap`). It is in Homebrew's main list, so no extra "tap" is needed.
+- **sshpass** lets Ansible type the SSH password for you during the very first login to a new Pi (`make onboard`). It is in Homebrew's main list, so no extra "tap" is needed.
 
 Close and reopen Terminal so `pipx ensurepath` takes effect.
 
@@ -101,9 +101,9 @@ You're ready. Next: [03-flash-sd-card.md](./03-flash-sd-card.md).
 
 There is no fallback inside Ansible any more: the old "paramiko" connection was removed in ansible-core 2.21. Instead, skip passwords altogether:
 
-1. Create the fleet key by hand (bootstrap will keep using it):
+1. Create the fleet key by hand (onboard will keep using it):
    ```sh
    ssh-keygen -t ed25519 -N "" -C npec-fleet -f ~/.ssh/npec_fleet_ed25519
    ```
 2. When you flash the SD card, choose **public-key authentication** in Imager and give it `~/.ssh/npec_fleet_ed25519.pub` (see [03](./03-flash-sd-card.md#6-remote-access)).
-3. Run `make bootstrap HOST=npec-rig-01` as usual. At the `SSH password:` prompt, just press **Enter**: the key already works, so no password is needed.
+3. Run `make onboard NAME=npec-rig-01 IP=<its IP>` as usual. At the `SSH password:` prompt, just press **Enter**: the key already works, so no password is needed.

@@ -9,7 +9,7 @@
 | `hailo` | Installs `dkms` and `hailo-all` (only when `npec_hailo_enabled: true`). |
 | `app` | Installs the deploy key, clones the app to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
 
-Before the first deploy you need: a bootstrapped rig ([04](./04-bootstrap-new-pi.md)) and the vault with the deploy key ([05](./05-deploy-key-and-vault.md)).
+Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.md)) and the vault with the deploy key ([05](./05-deploy-key-and-vault.md)).
 
 ## Steps
 
@@ -58,7 +58,7 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 
 - **It does not update the app.** Once the code is cloned, deploy leaves it alone, so re-running deploy never changes the code under a running experiment. Use `make update-app` ([08](./08-updates.md)).
 - **It does not upgrade the OS.** Use `make update-os` ([08](./08-updates.md)).
-- **It does not change SSH login settings.** That is `bootstrap` and `harden-ssh` ([04](./04-bootstrap-new-pi.md)).
+- **It does not change SSH login settings.** That is `onboard` and `harden-ssh` ([04](./04-onboard-a-new-pi.md)).
 
 ## Settings you may want to change
 

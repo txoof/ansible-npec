@@ -3,10 +3,10 @@
 Add `ARGS=-v` (or `-vvv`) to any `make` command to see more detail.
 
 ## "REMOTE HOST IDENTIFICATION HAS CHANGED" / host key verification failed
-The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then bootstrap again. See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
+The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then onboard again with the same name. See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
 
 ## "to use the 'ssh' connection type with passwords ... you must install the sshpass program"
-`make bootstrap` needs `sshpass`. Mac: `brew install sshpass`. WSL: `sudo apt install sshpass`. See [01](./01-control-node-mac.md) / [02](./02-control-node-windows.md).
+`make onboard` (and `make bootstrap`) need `sshpass`. Mac: `brew install sshpass`. WSL: `sudo apt install sshpass`. See [01](./01-control-node-mac.md) / [02](./02-control-node-windows.md).
 
 ## UNREACHABLE / "Could not resolve hostname npec-rig-01.local"
 - Is the Pi on, with the green light flickering? First boot takes a few minutes.
@@ -14,8 +14,8 @@ The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-
 - Same network? A guest Wi-Fi often blocks devices from seeing each other.
 
 ## "Permission denied (publickey,password)"
-- During `bootstrap`: wrong password. It is the one you typed in Imager for user `pi`.
-- After bootstrap: is `~/.ssh/npec_fleet_ed25519` still on this computer? If you use a different computer, copy that key (and `.pub`) from the computer that made it, with permissions `600`. If the key is lost and `harden-ssh` was run, the only way back is re-imaging.
+- During `onboard`: wrong password. It is the one you typed in Imager for user `pi`.
+- After onboarding: is `~/.ssh/npec_fleet_ed25519` still on this computer? If you use a different computer, copy that key (and `.pub`) from the computer that made it, with permissions `600`. If the key is lost and `harden-ssh` was run, the only way back is re-imaging.
 
 ## "Could not get lock /var/lib/dpkg/lock-frontend" / dpkg lock
 Something else is using apt, usually first-boot setup or the daily apt timer on a fresh Pi. Wait 5 minutes and run the same command again. Deploy already waits for first-boot setup (`cloud-init status --wait`).
@@ -52,3 +52,15 @@ Install make ([01](./01-control-node-mac.md), [02](./02-control-node-windows.md)
 
 ## ansible ignores ansible.cfg ("[WARNING]: Ansible is being run in a world writable directory")
 You are on WSL under `/mnt/c/...`. Clone the repo into your Linux home (`~/ansible-npec`) instead ([02](./02-control-node-windows.md)).
+
+## onboard: "This Pi (serial …) is already in the fleet as npec-rig-03"
+That Pi is already listed under another name. Use that name (`make onboard NAME=npec-rig-03 IP=...`), or, to rename it, delete its old line from `inventory/hosts.yml` first ([09](./09-adding-replacing-a-pi.md#rename-a-rig)).
+
+## onboard: "npec-rig-01 is already a different Pi"
+The name belongs to another board. Pick the next free name. If the old Pi is gone for good, delete its line from `inventory/hosts.yml` first ([09](./09-adding-replacing-a-pi.md#retire-a-rig)).
+
+## health: "FAIL WRONG PI: … is serial …, inventory says …"
+The IP in `inventory/hosts.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard NAME=<its name> IP=<new IP>` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). Ask IT for DHCP reservations to stop this.
+
+## health: "not onboarded (no serial in inventory/hosts.yml)"
+The rig was added to the inventory by hand. Run `make onboard NAME=<its name> IP=<its IP>` once to record its serial number.

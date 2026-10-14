@@ -25,11 +25,9 @@ Next comes **Customisation**. Fill in every step below. These settings are what 
 
 ## 3. Hostname
 
-Type `npec-rig-NN`, where `NN` is the rig's two-digit number: `npec-rig-01`, `npec-rig-02`, ..., `npec-rig-15`.
+Type the name the rig will have, `npec-rig-NN`, where `NN` is its two-digit number: `npec-rig-01`, `npec-rig-02`, ..., `npec-rig-15`. Use only lowercase letters, digits and hyphens.
 
-It must match the name you will put in [`inventory/hosts.yml`](../inventory/hosts.yml). Use only lowercase letters, digits and hyphens. The Pi will then answer to `npec-rig-NN.local` on the network.
-
-> Typed the wrong hostname? No need to re-flash: see [Rename a rig](./09-adding-replacing-a-pi.md#rename-a-rig-wrong-name-typed-in-imager).
+Don't worry about typos: `make onboard` gives the Pi its fleet name anyway ([04](./04-onboard-a-new-pi.md)).
 
 ## 4. Localisation
 
@@ -43,7 +41,7 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 **User:**
 - Username: **`pi`** (exactly this; the playbooks expect it).
-- Password: pick one and **write it down**. You need it once, for `make bootstrap`. Use the same password for every rig to keep things simple.
+- Password: pick one and **write it down**. You need it once, for `make onboard`. Use the same password for every rig to keep things simple.
 
 **Wi-Fi:** if the rig uses Wi-Fi, enter the network name (**SSID**) and password. Tick **Hidden SSID** only if the network is hidden. If the rig uses an Ethernet cable, skip Wi-Fi.
 
@@ -51,13 +49,13 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 Turn on **Enable SSH** and choose **Use password authentication**.
 
-> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts *only* that key: nobody can log in with the password, and `make bootstrap` cannot reach it. If that happened, re-flash the card with password authentication selected.
+> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts *only* that key: nobody can log in with the password, and `make onboard` cannot reach it. If that happened, re-flash the card with password authentication selected.
 
-`make bootstrap` logs in once with this password, installs the fleet key, and from then on Ansible uses the key.
+`make onboard` logs in once with this password, installs the fleet key, and from then on Ansible uses the key.
 
 <details><summary>Advanced: use public-key authentication instead</summary>
 
-If the fleet key already exists on this computer (`~/.ssh/npec_fleet_ed25519.pub`), you can choose **public-key authentication** and give Imager that `.pub` file. Then no password login is needed at all. When `make bootstrap` asks `SSH password:`, just press Enter. This is also the way to go if you can't install `sshpass` (see [01](./01-control-node-mac.md#if-sshpass-will-not-install)).
+If the fleet key already exists on this computer (`~/.ssh/npec_fleet_ed25519.pub`), you can choose **public-key authentication** and give Imager that `.pub` file. Then no password login is needed at all. When `make onboard` asks `SSH password:`, just press Enter. This is also the way to go if you can't install `sshpass` (see [01](./01-control-node-mac.md#if-sshpass-will-not-install)).
 
 Imager may offer a different key it found on your computer. Make sure it is the **npec_fleet_ed25519.pub** one.
 </details>
@@ -94,11 +92,11 @@ Try these in order:
    ```sh
    arp -a
    ```
-   Raspberry Pi 5 network addresses usually start with `2c:cf:67` or `d8:3a:dd`.
+   Raspberry Pi network (MAC) addresses usually start with `2c:cf:67`, `d8:3a:dd` or `88:a2:9e`.
 
-If `.local` works, you don't need the IP. If not, put the IP in the inventory as `ansible_host` (see [04](./04-bootstrap-new-pi.md#1-add-the-pi-to-the-inventory)).
+`make onboard` needs this IP. Use the IP even if `.local` works: it works for everyone on the team, Mac or Windows.
 
-Next: [04-bootstrap-new-pi.md](./04-bootstrap-new-pi.md).
+Next: [04-onboard-a-new-pi.md](./04-onboard-a-new-pi.md).
 
 ---
 Sources: <https://www.raspberrypi.com/documentation/computers/getting-started.html>, <https://www.raspberrypi.com/software/>
