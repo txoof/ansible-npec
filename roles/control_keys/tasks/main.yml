@@ -1,0 +1,22 @@
+---
+# Runs on this computer (the control node), once per run: make the fleet SSH key if it is missing.
+# No passphrase, so playbooks run without prompts. Anyone who copies this file can log in to the
+# rigs, so keep it private (docs/00-how-this-works.md, "SSH keys").
+- name: Make the ~/.ssh folder on this computer
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.ssh"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Create the fleet SSH key {{ npec_fleet_key }}
+  community.crypto.openssh_keypair:
+    path: "{{ npec_fleet_key | expanduser }}"
+    type: ed25519
+    comment: "npec-fleet@{{ lookup('pipe', 'hostname') }}"
+    regenerate: never
+  delegate_to: localhost
+  run_once: true
+  become: false

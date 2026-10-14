@@ -1,0 +1,30 @@
+---
+# Graceful reboot: stop the app first so the camera closes cleanly, then reboot and wait.
+#   make reboot HOST=npec-rig-01
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Reboot rigs
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  gather_facts: false
+  serial: "{{ update_batch | default(3) }}"
+  tasks:
+    - name: Stop the app
+      ansible.builtin.systemd_service:
+        name: npec-rig
+        state: stopped
+      failed_when: false
+
+    - name: Reboot and wait for the rig to come back
+      ansible.builtin.reboot:
+        msg: "Reboot by ansible-npec"
+        reboot_timeout: 600
+
+    - name: Wait for the app to answer
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
+      register: reboot_up
+      until: reboot_up.status == 200
+      retries: 30
+      delay: 2

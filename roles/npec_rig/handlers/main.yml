@@ -1,0 +1,37 @@
+---
+# Handlers run at the end of the play, in this order: restart the app, then reboot if needed.
+- name: Restart npec-rig
+  ansible.builtin.systemd_service:
+    name: npec-rig
+    state: restarted
+    daemon_reload: true
+  notify: Wait for npec-rig
+
+- name: Wait for npec-rig
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
+  register: npec_rig_up
+  until: npec_rig_up.status == 200
+  retries: 30
+  delay: 2
+
+- name: Stop npec-rig before reboot
+  ansible.builtin.systemd_service:
+    name: npec-rig
+    state: stopped
+  listen: Reboot rig
+  when: npec_allow_reboot | bool
+  failed_when: false
+
+- name: Reboot the rig
+  ansible.builtin.reboot:
+    msg: "Reboot by ansible-npec (config.txt, driver or kernel changed)"
+    reboot_timeout: 600
+  listen: Reboot rig
+  when: npec_allow_reboot | bool
+
+- name: Say a reboot is needed
+  ansible.builtin.debug:
+    msg: "This rig needs a reboot to apply camera/Hailo changes. Run: make reboot HOST={{ inventory_hostname }}"
+  listen: Reboot rig
+  when: not (npec_allow_reboot | bool)

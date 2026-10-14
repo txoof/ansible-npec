@@ -1,0 +1,9 @@
+---
+# Example only. The real file is inventory/group_vars/all/vault.yml, created ENCRYPTED with:
+#   make vault-create
+# Paste the PRIVATE half of the GitHub deploy key (docs/05-deploy-key-and-vault.md).
+# Keep the "|" and indent every key line by two spaces.
+vault_npec_deploy_key: |
+  -----BEGIN OPENSSH PRIVATE KEY-----
+  (paste the lines of ~/.ssh/npec_deploy_key here)
+  -----END OPENSSH PRIVATE KEY-----

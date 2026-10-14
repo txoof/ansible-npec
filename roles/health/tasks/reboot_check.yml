@@ -1,0 +1,11 @@
+---
+# Sets health_reboot: "yes <reason>" or "no". Used by health.yml and update-os.yml.
+- name: Check whether a reboot is pending
+  ansible.builtin.script: reboot-needed.sh
+  register: health_reboot_raw
+  changed_when: false
+  failed_when: false
+
+- name: Remember the reboot check result
+  ansible.builtin.set_fact:
+    health_reboot: "{{ (health_reboot_raw.stdout | default('unknown')) | trim }}"

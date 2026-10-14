@@ -1,0 +1,4 @@
+# Managed by ansible-npec (roles/ssh_access). Local changes are overwritten.
+PubkeyAuthentication yes
+PasswordAuthentication {{ 'yes' if (npec_ssh_password_auth | default(true)) else 'no' }}
+KbdInteractiveAuthentication no

@@ -1,0 +1,26 @@
+---
+# Follows https://www.raspberrypi.com/documentation/computers/ai.html (trixie).
+# hailo-all and hailo-h10-all conflict: install only the one that matches the board.
+- name: Install dkms (builds the Hailo PCIe driver)
+  ansible.builtin.apt:
+    name: dkms
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install {{ npec_hailo_package }}
+  ansible.builtin.apt:
+    name: "{{ npec_hailo_package }}"
+    state: present
+  notify: Reboot rig
+
+- name: Set PCIe speed for the Hailo in config.txt
+  ansible.builtin.blockinfile:
+    path: /boot/firmware/config.txt
+    marker: "# {mark} NPEC hailo (managed by ansible-npec)"
+    insertafter: EOF
+    block: |
+      [all]
+      dtparam=pciex1_gen=3
+    state: "{{ 'present' if npec_hailo_pcie_gen3 else 'absent' }}"
+  notify: Reboot rig

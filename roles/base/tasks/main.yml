@@ -1,0 +1,79 @@
+---
+# Imager's first-boot setup (cloud-init) may still be running on a brand new Pi; apt would clash.
+- name: Check for cloud-init
+  ansible.builtin.stat:
+    path: /usr/bin/cloud-init
+  register: base_cloud_init
+
+- name: Wait for first-boot setup (cloud-init) to finish
+  ansible.builtin.command: cloud-init status --wait
+  register: base_cloud_init_status
+  changed_when: false
+  # 2 = finished with recoverable warnings, which is normal on Pi OS.
+  failed_when: base_cloud_init_status.rc not in [0, 2]
+  when: base_cloud_init.stat.exists
+
+- name: Install the system packages
+  ansible.builtin.apt:
+    name: "{{ npec_apt_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Updates happen when YOU run make update-os, in batches, never by themselves mid-experiment.
+- name: Make sure automatic upgrades are not installed
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: absent
+
+# Skipped when the rig was given as an IP address (make ... IP=): Imager already set the name.
+- name: Set the hostname to {{ inventory_hostname }}
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+  when: inventory_hostname is not match('^[0-9.]+$')
+
+- name: Point the hostname at 127.0.1.1 in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1\t{{ inventory_hostname }}"
+  when: inventory_hostname is not match('^[0-9.]+$')
+
+- name: Set the timezone to {{ npec_timezone }}
+  community.general.timezone:
+    name: "{{ npec_timezone }}"
+
+- name: Generate the locale {{ npec_locale }}
+  community.general.locale_gen:
+    name: "{{ npec_locale }}"
+    state: present
+
+- name: Make the default locale {{ npec_locale }}
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: "LANG={{ npec_locale }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Make the journald settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Cap the system log size
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/10-npec.conf
+    content: |
+      # Managed by ansible-npec (roles/base).
+      [Journal]
+      SystemMaxUse={{ npec_journald_max_use }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald

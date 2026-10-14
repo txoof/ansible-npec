@@ -1,0 +1,20 @@
+---
+# Configure the whole rig: system, camera, Hailo, the app and its service.
+# Idempotent: run it as often as you like; a second run should report changed=0.
+#   make deploy [HOST=npec-rig-01]        make deploy-check  (dry run)
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Deploy the NPEC camera rig
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: camera
+      tags: [camera]
+    - role: hailo
+      tags: [hailo]
+      when: npec_hailo_enabled | bool
+    - role: npec_rig
+      tags: [app]

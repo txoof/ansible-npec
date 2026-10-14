@@ -1,0 +1,20 @@
+---
+- name: Show this rig's details
+  ansible.builtin.debug:
+    msg: "{{ health_info | combine({'FAIL': health_fail, 'WARN': health_warn}) }}"
+
+# One line per rig. Runs once, after every rig was checked. Rigs that could not be reached
+# have no report and show as UNREACHABLE.
+- name: Fleet summary
+  ansible.builtin.debug:
+    msg: |-
+      {% for h in health_report_hosts | default(ansible_play_hosts_all) | sort %}
+      {% set hv = hostvars[h] %}
+      {% if hv.health_info is not defined %}
+      {{ '%-16s %-11s %s' | format(h, 'UNREACHABLE', 'could not connect or a check crashed (see above)') }}
+      {% else %}
+      {% set st = 'FAIL' if hv.health_fail else ('WARN' if hv.health_warn else 'OK') %}
+      {{ '%-16s %-11s %s' | format(h, st, (hv.health_fail + hv.health_warn) | join('; ') or 'all checks passed') }}
+      {% endif %}
+      {% endfor %}
+  run_once: true

@@ -1,0 +1,45 @@
+# 8. Updates
+
+There are two kinds of update. Do them **between experiments**: both restart the app.
+
+| | `make update-os` | `make update-app` |
+|---|---|---|
+| Updates | Raspberry Pi OS packages, kernel, firmware | The rig app from GitHub |
+| Restart | Stops the app, upgrades, **reboots if the kernel/firmware changed** | Restarts the app only if the code changed |
+| Then | Health check per rig | Health check per rig |
+| Whole fleet | Asks "Type yes to continue" | No question |
+
+## Batches
+
+Both work on 3 rigs at a time (`update_batch`). If any rig in a batch ends unhealthy (a FAIL in its health check) the run **stops** before the next batch, so one bad update cannot take down the whole fleet.
+
+```sh
+make update-os HOST=npec-rig-01        # try one rig first
+make update-os                          # then the rest (asks for "yes")
+make update-os BATCH=1                  # one at a time, the safest
+make update-app BATCH=5
+```
+
+<details><summary>Without make</summary>
+
+```sh
+ansible-playbook playbooks/update-os.yml  [--limit npec-rig-01] [-e update_batch=1]
+ansible-playbook playbooks/update-app.yml [--limit npec-rig-01] [-e update_batch=5]
+```
+</details>
+
+## How the OS update decides to reboot
+
+It reboots when `/var/run/reboot-required` exists **or** the newest installed kernel is not the one running. Raspberry Pi OS does not always write the flag file, so the kernel comparison catches the rest. `make health` reports the same check as `reboot_pending`.
+
+## Which app version runs: `npec_rig_version`
+
+`npec_rig_version` in [`main.yml`](../inventory/group_vars/all/main.yml) says what the rigs run: a branch (`main`), a tag (`v1.2`) or a commit (`1659234`). `make update-app` moves every rig to it.
+
+- **Roll back** to an older version: set `npec_rig_version: v1.1` (or a commit) and run `make update-app`.
+- **Try a version on one rig**: `make update-app HOST=npec-rig-01 ARGS="-e npec_rig_version=my-branch"`. Run plain `make update-app HOST=npec-rig-01` later to go back to what `main.yml` says.
+- **Pin the fleet** to a tested tag so nothing moves until you change the setting: `npec_rig_version: v1.2`.
+
+The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then.
+
+> Local edits on a rig (someone changed files in `~/npec_camera_rig` by hand) make `update-app` fail with "Local modifications exist". Look at them with `git -C ~/npec_camera_rig status` on the rig, then keep them in a branch or throw them away (`git checkout -- .`).

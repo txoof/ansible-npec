@@ -1,0 +1,66 @@
+---
+# Asked from the rig itself, so this tests the app, not the network.
+- name: Ask the app for camera health
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
+    return_content: true
+    timeout: 10
+  register: health_api
+  failed_when: false
+
+# The app answers / with a redirect to /gallery (FastAPI uses 307).
+- name: Check the web page answers
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ npec_rig_port }}/"
+    follow_redirects: none
+    status_code: [302, 307]
+    timeout: 10
+  register: health_root
+  failed_when: false
+
+- name: Judge the camera health
+  vars:
+    health_cam: "{{ health_api.json | default({}) }}"
+    health_state: "{{ health_cam.state | default('no answer') }}"
+  ansible.builtin.set_fact:
+    health_info: >-
+      {{ health_info | combine({
+           'camera_state': health_state,
+           'reboot_needed': health_cam.reboot_needed | default('?'),
+           'last_good_photo_utc': health_cam.last_good_photo_utc | default(None) or 'none yet',
+           'restarts_24h': health_cam.restarts_24h | default('?'),
+           'photos_flagged': health_cam.photos_flagged | default('?')}) }}
+    health_fail: >-
+      {{ health_fail
+         + (['API not answering on port ' ~ npec_rig_port ~ ' (' ~ (health_api.msg | default('?')) ~ ')']
+            if health_api.status | default(-1) != 200 else [])
+         + (['camera failed to reopen'] if health_state == 'failed_to_reopen' else [])
+         + (['camera says the rig needs a reboot: make reboot HOST=' ~ inventory_hostname]
+            if health_cam.reboot_needed | default(false) | bool else []) }}
+    health_warn: >-
+      {{ health_warn
+         + (['camera is restarting'] if health_state == 'restarting' else [])
+         + (['photos flagged: ' ~ (health_cam.photos_flagged_reason | default('?'))]
+            if health_cam.photos_flagged | default(false) | bool else [])
+         + (['camera restarted ' ~ health_cam.restarts_24h ~ 'x in 24 h']
+            if health_cam.restarts_24h | default(0) | int >= npec_health_restarts_warn | int else [])
+         + (['web page / did not redirect (HTTP ' ~ (health_root.status | default('?')) ~ ')']
+            if health_root.status | default(-1) not in [302, 307] else []) }}
+
+- name: Ask the app for camera health from this computer (network path)
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ npec_rig_port }}/camera/health"
+    timeout: 10
+  register: health_net
+  failed_when: false
+  delegate_to: localhost
+  become: false
+  when: npec_health_from_control_node | bool
+
+- name: Note the network path result
+  ansible.builtin.set_fact:
+    health_warn: >-
+      {{ health_warn + ['API not reachable from this computer on port ' ~ npec_rig_port] }}
+  when:
+    - npec_health_from_control_node | bool
+    - health_net.status | default(-1) != 200

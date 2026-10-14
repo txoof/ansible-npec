@@ -1,0 +1,8 @@
+---
+# Each check adds a line to health_fail or health_warn, and facts to health_info.
+# Nothing here fails the play: every rig gets checked and reported.
+- name: Start an empty health report
+  ansible.builtin.set_fact:
+    health_fail: []
+    health_warn: []
+    health_info: {}

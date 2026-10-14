@@ -1,0 +1,111 @@
+---
+- name: Read uptime, throttling, temperature, disk, memory and failed units
+  ansible.builtin.shell:
+    cmd: |
+      echo "uptime=$(uptime -p)"
+      echo "$(vcgencmd get_throttled 2>/dev/null || echo throttled=unknown)"
+      echo "$(vcgencmd measure_temp 2>/dev/null || echo temp=unknown)"
+      for p in / {{ npec_rig_data_dir }}; do
+        [ -d "$p" ] && echo "disk $p=$(df --output=pcent "$p" | tail -n 1 | tr -dc 0-9)"
+      done
+      echo "mem_available_mb=$(free -m | awk '/^Mem:/ {print $7}')"
+      echo "failed_units=$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
+      echo "pending_upgrades=$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | grep -c '^Inst ')"
+      echo "service=$(systemctl is-active npec-rig)"
+  register: health_sys
+  changed_when: false
+  failed_when: false
+
+- name: Parse the system readings
+  vars:
+    health_kv: >-
+      {% set d = {} %}{% for l in health_sys.stdout_lines | default([]) if '=' in l %}{%
+      set _ = d.update({l.split('=', 1)[0]: l.split('=', 1)[1]}) %}{% endfor %}{{ d }}
+    health_throttled: "{{ health_kv.throttled | default('unknown') }}"
+    health_temp: "{{ health_kv.temp | default('') | regex_replace(\"'C$\", '') }}"
+    health_disks: "{{ health_kv | dict2items | selectattr('key', 'match', '^disk ') | list }}"
+  ansible.builtin.set_fact:
+    health_info: >-
+      {{ health_info | combine({
+           'uptime': health_kv.uptime | default('?'),
+           'throttled': health_throttled,
+           'temp_c': health_temp,
+           'disk_used_pct': dict(health_disks | map(attribute='key') | map('regex_replace', '^disk ', '')
+                                 | zip(health_disks | map(attribute='value'))),
+           'mem_available_mb': health_kv.mem_available_mb | default('?'),
+           'failed_units': (health_kv.failed_units | default('')) | trim,
+           'pending_upgrades': health_kv.pending_upgrades | default('?'),
+           'service': health_kv.service | default('unknown')}) }}
+    health_fail: >-
+      {{ health_fail
+         + ([] if health_kv.service | default('') == 'active'
+            else ['npec-rig service is ' ~ (health_kv.service | default('unknown'))]) }}
+    health_warn: >-
+      {{ health_warn
+         + ([] if health_throttled in ['0x0', 'unknown']
+            else ['power/heat throttling ' ~ health_throttled ~ ' (see docs/07-health-checks.md)'])
+         + ([] if health_temp | length == 0 or health_temp | float < npec_health_temp_warn_c | float
+            else ['CPU at ' ~ health_temp ~ ' C'])
+         + ([] if (health_kv.failed_units | default('')) | trim | length == 0
+            else ['failed units: ' ~ health_kv.failed_units | trim]) }}
+
+- name: Check the disks are not too full
+  ansible.builtin.set_fact:
+    health_warn: "{{ health_warn + ['disk ' ~ item.key ~ ' ' ~ item.value ~ '% full'] }}"
+  loop: "{{ health_info.disk_used_pct | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.value | int >= npec_health_disk_warn_percent | int
+
+- name: Check for a pending reboot
+  ansible.builtin.include_tasks: reboot_check.yml
+
+- name: Note a pending reboot
+  ansible.builtin.set_fact:
+    health_info: "{{ health_info | combine({'reboot_pending': health_reboot}) }}"
+    health_warn: "{{ health_warn + ([] if health_reboot == 'no' else ['reboot pending: ' ~ health_reboot]) }}"
+
+- name: Compare the deployed app commit with GitHub
+  ansible.builtin.shell:
+    cmd: |
+      cd {{ npec_rig_dir }} || exit 1
+      echo "deployed=$(git rev-parse HEAD)"
+      # For an annotated tag, the "^{}" line is the commit it points at; prefer it.
+      echo "upstream=$(timeout 20 git ls-remote origin '{{ npec_rig_version }}' '{{ npec_rig_version }}^{}' 2>/dev/null \
+        | sort -k2 | tail -n 1 | cut -f1)"
+  register: health_git
+  changed_when: false
+  failed_when: false
+
+- name: Note the app version
+  vars:
+    health_deployed: "{{ health_git.stdout | default('') | regex_search('deployed=(\\w+)', '\\1') | first | default('') }}"
+    health_upstream: "{{ health_git.stdout | default('') | regex_search('upstream=(\\w+)', '\\1') | first | default('') }}"
+  ansible.builtin.set_fact:
+    health_info: >-
+      {{ health_info | combine({'app_commit': health_deployed[:7] if health_deployed else 'none',
+                                'app_upstream': health_upstream[:7] if health_upstream else 'unknown'}) }}
+    health_warn: >-
+      {{ health_warn
+         + (['app not deployed in ' ~ npec_rig_dir] if not health_deployed else [])
+         + (['app ' ~ health_deployed[:7] ~ ' is not ' ~ npec_rig_version ~ ' (' ~ health_upstream[:7] ~ '): make update-app']
+            if health_deployed and health_upstream and health_deployed != health_upstream
+               and not health_deployed.startswith(npec_rig_version) else []) }}
+
+- name: Ask the Hailo accelerator who it is
+  ansible.builtin.shell:
+    cmd: command -v hailortcli >/dev/null && timeout 20 hailortcli fw-control identify
+  register: health_hailo
+  changed_when: false
+  failed_when: false
+  when: npec_hailo_enabled
+
+# Reported, never a failure: a rig without a working Hailo still takes photos.
+- name: Note the Hailo state
+  ansible.builtin.set_fact:
+    health_info: >-
+      {{ health_info | combine({'hailo':
+           'disabled' if not npec_hailo_enabled
+           else ((health_hailo.stdout | regex_search('Firmware Version:\s*(.+)', '\1') | first | default('present'))
+                 | trim | regex_replace('^', 'fw ')
+                 if health_hailo.rc | default(1) == 0 else 'absent')}) }}

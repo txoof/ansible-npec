@@ -1,0 +1,36 @@
+---
+# Turn a freshly flashed Pi (password SSH) into a rig Ansible manages with a key.
+#   make bootstrap HOST=npec-rig-01     (asks for the password you set in Imager)
+# Safe to re-run. It never turns password login back on after harden-ssh.
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Install the fleet key, sudo rule and SSH settings (password login)
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  gather_facts: false
+  roles:
+    - control_keys
+    - ssh_access
+
+- name: Prove key login works (password login refused for this test)
+  hosts: "{{ target_hosts | default('rigs') }}"
+  gather_facts: false
+  vars:
+    ansible_ssh_private_key_file: "{{ npec_fleet_key }}"
+    ansible_ssh_extra_args: "-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o IdentitiesOnly=yes"
+  tasks:
+    - name: Drop the password connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in with the key only
+      ansible.builtin.ping:
+
+    - name: Check sudo works without a password
+      ansible.builtin.command: "true"
+      become: true
+      changed_when: false
+
+    - name: Next step
+      ansible.builtin.debug:
+        msg: "Key login works on {{ inventory_hostname }}. Next: make deploy HOST={{ inventory_hostname }}"

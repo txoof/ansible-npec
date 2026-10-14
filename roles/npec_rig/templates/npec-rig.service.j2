@@ -1,0 +1,20 @@
+# Managed by ansible-npec (roles/npec_rig). Based on deploy/npec-rig.service in the app repo.
+[Unit]
+Description=NPEC Camera Rig web console
+After=network.target
+
+[Service]
+Type=simple
+User={{ rig_user }}
+WorkingDirectory={{ npec_rig_dir }}
+{% for name, value in npec_rig_env | dictsort %}
+Environment="{{ name }}={{ value }}"
+{% endfor %}
+ExecStart={{ npec_rig_dir }}/.venv/bin/uvicorn npec_rig.app:app --host 0.0.0.0 --port {{ npec_rig_port }} --timeout-graceful-shutdown 5
+Restart=on-failure
+RestartSec=5
+# SIGTERM lets the app close the camera cleanly. Never SIGINT.
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

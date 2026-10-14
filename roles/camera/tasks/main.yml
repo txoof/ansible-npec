@@ -1,0 +1,27 @@
+---
+# Stock config.txt has camera_auto_detect=1 near the top, outside any [section].
+# Change that line in place; the rig names its camera explicitly below.
+- name: Turn off camera auto-detection in config.txt
+  ansible.builtin.lineinfile:
+    path: /boot/firmware/config.txt
+    regexp: '^camera_auto_detect='
+    line: camera_auto_detect=0
+    insertbefore: BOF
+  notify: Reboot rig
+
+- name: Add the camera overlay at the end of config.txt
+  ansible.builtin.blockinfile:
+    path: /boot/firmware/config.txt
+    marker: "# {mark} NPEC camera (managed by ansible-npec)"
+    insertafter: EOF
+    block: |
+      [all]
+      dtoverlay={{ npec_camera_overlay }}
+  notify: Reboot rig
+
+- name: Give the rig user camera and I2C access
+  ansible.builtin.user:
+    name: "{{ rig_user }}"
+    groups: [video, i2c]
+    append: true
+  notify: Restart npec-rig

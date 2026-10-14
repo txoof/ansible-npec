@@ -1,0 +1,21 @@
+---
+# Shared first play. With make ... IP=1.2.3.4 it adds that address as a host in group "adhoc",
+# so the next plays (hosts: "{{ target_hosts | default('rigs') }}") reach a Pi that is not in
+# inventory/hosts.yml yet. group_vars/all still applies to it.
+- name: Add a rig given by IP address
+  hosts: localhost
+  gather_facts: false
+  tags: [always]   # must run even with --tags (make health-api)
+  tasks:
+    - name: Add to group adhoc the IP {{ rig_ip | default('none') }}
+      ansible.builtin.add_host:
+        name: "{{ rig_ip }}"
+        groups: adhoc
+      when: rig_ip is defined
+      changed_when: false
+
+    - name: Check IP and target_hosts were given together
+      ansible.builtin.assert:
+        that: (rig_ip is defined) == (target_hosts | default('rigs') == 'adhoc')
+        fail_msg: "Pass rig_ip and target_hosts=adhoc together (make ... IP=1.2.3.4 does that)."
+        quiet: true

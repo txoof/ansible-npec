@@ -1,0 +1,64 @@
+---
+# Upgrade Raspberry Pi OS, a few rigs at a time (BATCH=, default 3).
+# Per rig: stop the app (SIGTERM) -> apt full-upgrade -> reboot if kernel/firmware changed
+# -> start the app -> health check. A failing rig stops the run before the next batch.
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Update the operating system
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  serial: "{{ update_batch | default(3) }}"
+  max_fail_percentage: "{{ npec_update_max_fail_percent | default(0) }}"
+  tasks:
+    - name: Stop the app so the camera closes cleanly
+      ansible.builtin.systemd_service:
+        name: npec-rig
+        state: stopped
+
+    - name: Upgrade all packages
+      ansible.builtin.apt:
+        upgrade: full
+        update_cache: true
+        autoremove: true
+      register: update_os_apt
+
+    - name: Check for a pending reboot
+      ansible.builtin.import_role:
+        name: health
+        tasks_from: reboot_check
+
+    - name: Reboot (kernel or firmware changed)
+      ansible.builtin.reboot:
+        msg: "Reboot by ansible-npec after OS update"
+        reboot_timeout: 600
+      when: health_reboot is match('yes')
+
+    - name: Start the app
+      ansible.builtin.systemd_service:
+        name: npec-rig
+        state: started
+
+    - name: Wait for the app to answer
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
+      register: update_os_up
+      until: update_os_up.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Health check
+      ansible.builtin.include_role:
+        name: health
+        tasks_from: "{{ item }}"
+        apply:
+          become: false
+      vars:
+        health_report_hosts: "{{ ansible_play_batch }}"
+      loop: [init, system, api, report]
+
+    - name: Stop here if this rig is not healthy (later batches are not touched)
+      ansible.builtin.assert:
+        that: health_fail | length == 0
+        fail_msg: "{{ inventory_hostname }} is unhealthy after the update: {{ health_fail | join('; ') }}"
+        quiet: true

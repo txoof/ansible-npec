@@ -1,0 +1,32 @@
+---
+# Opt-in: switch off password SSH so only the fleet key gets in.
+#   make harden-ssh HOST=npec-rig-01
+# This playbook itself logs in with the key, so if it gets past "Gathering Facts" key login works.
+# Keep ~/.ssh/npec_fleet_ed25519 backed up: after this, a lost key means re-imaging the SD card.
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Turn off password SSH
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  vars:
+    npec_ssh_password_auth: false
+    npec_ssh_force_config: true
+  roles:
+    - ssh_access
+  post_tasks:
+    - name: Apply the new SSH settings now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the settings sshd is really using
+      ansible.builtin.command: sshd -T
+      register: harden_sshd
+      changed_when: false
+
+    - name: Check password login is off
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in harden_sshd.stdout_lines"
+          - "'kbdinteractiveauthentication no' in harden_sshd.stdout_lines"
+        fail_msg: "sshd still allows passwords. Look for other files in /etc/ssh/sshd_config.d/."
+        success_msg: "Password SSH is off on {{ inventory_hostname }}."

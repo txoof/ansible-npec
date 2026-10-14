@@ -1,0 +1,34 @@
+---
+# Read-only health report for every rig, then a one-line-per-rig summary.
+#   make health        make health-system        make health-api
+# Never runs rpicam-hello or cam-check.sh: the camera belongs to the running app.
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Health check
+  hosts: "{{ target_hosts | default('rigs') }}"
+  gather_facts: false
+  tasks:
+    - name: Start the report
+      ansible.builtin.import_role:
+        name: health
+        tasks_from: init
+      tags: [always]
+
+    - name: System checks
+      ansible.builtin.import_role:
+        name: health
+        tasks_from: system
+      tags: [system]
+
+    - name: API checks
+      ansible.builtin.import_role:
+        name: health
+        tasks_from: api
+      tags: [api]
+
+    - name: Report
+      ansible.builtin.import_role:
+        name: health
+        tasks_from: report
+      tags: [always]
