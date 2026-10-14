@@ -60,7 +60,7 @@ That Pi is already listed under another name. Use that name (`make onboard NAME=
 The name belongs to another board. Pick the next free name. If the old Pi is gone for good, delete its line from `inventory/hosts.yml` first ([09](./09-adding-replacing-a-pi.md#retire-a-rig)).
 
 ## health: "FAIL WRONG PI: … is serial …, inventory says …"
-The IP in `inventory/hosts.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard NAME=<its name> IP=<new IP>` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). Ask IT for DHCP reservations to stop this.
+The IP in `inventory/hosts.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard NAME=<its name> IP=<new IP>` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). DHCP reservations, if you can get them, stop this.
 
 ## health: "not onboarded (no serial in inventory/hosts.yml)"
 The rig was added to the inventory by hand. Run `make onboard NAME=<its name> IP=<its IP>` once to record its serial number.

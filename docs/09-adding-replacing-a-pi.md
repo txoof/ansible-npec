@@ -6,7 +6,7 @@ Every rig is one line in [`inventory/hosts.yml`](../inventory/hosts.yml): its na
 
 1. Flash the card ([03](./03-flash-sd-card.md)).
 2. `make onboard NAME=npec-rig-04 IP=<its IP>` ([04](./04-onboard-a-new-pi.md)). Label the case.
-3. Commit `inventory/hosts.yml`, and send IT the "For IT" line for a fixed address.
+3. Commit `inventory/hosts.yml`. Keep the "For IT" line in case you can get fixed addresses later.
 4. `make deploy HOST=npec-rig-04` ([06](./06-deploy-the-app.md)).
 5. `make health HOST=npec-rig-04`.
 
@@ -18,7 +18,7 @@ Without a DHCP reservation a rig can get a new IP. Then `make` says the rig is `
 make onboard NAME=npec-rig-04 IP=10.248.49.130
 ```
 
-The serial number proves it is the same Pi, so onboard just updates the IP in its line. Then commit `inventory/hosts.yml`. To stop this happening, ask IT for a DHCP reservation (the "For IT" line onboard prints).
+The serial number proves it is the same Pi, so onboard just updates the IP in its line. Then commit `inventory/hosts.yml`. If DHCP reservations become possible, they stop this happening (the "For IT" line onboard prints has what the network admin needs).
 
 ## Rename a rig
 

@@ -44,10 +44,11 @@ ok: [npec-rig-01] =>
     - '2. Deploy the app: make deploy HOST=npec-rig-01'
 ```
 
-## 3. Do the two follow-ups
+## 3. Share the inventory
 
-1. **Share the inventory** so the rest of the team has the new rig: run the `git add … && git commit … && git push` line it printed.
-2. **Ask IT for a fixed address.** Send them the "For IT" line. With a DHCP reservation the rig keeps the same IP forever, so `inventory/hosts.yml` stays correct. Until then, the IP may change after a reboot or a few days off the network ([what to do then](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)).
+Run the `git add … && git commit … && git push` line it printed, so the rest of the team has the new rig.
+
+**Optional, if you can: a fixed address.** Rigs get their IP from the network (DHCP). Leases usually last a long time, but an IP can change, for example after a rig has been off for a while. If it does, `make health` shows the rig as `UNREACHABLE` or `WRONG PI`, and you fix it by running onboard again with the new IP ([how](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). A DHCP reservation from whoever runs the network stops IPs changing at all. The "For IT" line has exactly what they need. Keep a list of those lines for later.
 
 Then deploy the app: [06](./06-deploy-the-app.md).
 

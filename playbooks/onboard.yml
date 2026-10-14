@@ -141,7 +141,7 @@
       ansible.builtin.debug:
         msg:
           - "{{ inventory_hostname }} (serial {{ rig_serial_seen }}) is in the fleet. Key login and password login both work."
-          - "For IT, to give it a fixed address (DHCP reservation) on {{ rig_iface_seen }}:
+          - "Optional, for a fixed address (DHCP reservation) if your network admin can make one, on {{ rig_iface_seen }}:
             {{ inventory_hostname }}  {{ rig_iface_seen }} MAC {{ rig_eth_mac_seen if rig_iface_seen == 'eth0' else rig_wlan_mac_seen }}
             -> {{ ansible_host }}"
           - "1. Share the inventory: git add inventory/hosts.yml && git commit -m 'Add {{ inventory_hostname }}' && git push"
