@@ -29,6 +29,8 @@ Type `npec-rig-NN`, where `NN` is the rig's two-digit number: `npec-rig-01`, `np
 
 It must match the name you will put in [`inventory/hosts.yml`](../inventory/hosts.yml). Use only lowercase letters, digits and hyphens. The Pi will then answer to `npec-rig-NN.local` on the network.
 
+> Typed the wrong hostname? No need to re-flash: see [Rename a rig](./09-adding-replacing-a-pi.md#rename-a-rig-wrong-name-typed-in-imager).
+
 ## 4. Localisation
 
 Choose the capital city **Amsterdam**. Imager then fills in:

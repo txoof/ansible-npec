@@ -26,13 +26,35 @@
     name: unattended-upgrades
     state: absent
 
-# Skipped when the rig was given as an IP address (make ... IP=): Imager already set the name.
-# The inventory name must match the Imager hostname: cloud-init (manage_etc_hosts: true in
-# Imager's user-data) rewrites /etc/hosts from it at every boot, so /etc/hosts is left alone.
-- name: Set the hostname to {{ inventory_hostname }}
-  ansible.builtin.hostname:
-    name: "{{ inventory_hostname }}"
+# Rename the rig to its inventory name (skipped with make ... IP=, which has no name).
+# Imager's first-boot setup (cloud-init) re-applies the hostname from user-data on the boot
+# partition at EVERY boot, and rewrites /etc/hosts from it. So change it there too, or the
+# old name comes back after a reboot.
+- name: Rename the rig
   when: inventory_hostname is not match('^[0-9.]+$')
+  tags: [hostname]
+  block:
+    - name: Set the hostname to the inventory name {{ inventory_hostname }}
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Put the new name in /etc/hosts (same format cloud-init writes)
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s'
+        line: "127.0.1.1 {{ inventory_hostname }} {{ inventory_hostname }}"
+
+    - name: Check for Imager's first-boot settings (user-data)
+      ansible.builtin.stat:
+        path: /boot/firmware/user-data
+      register: base_user_data
+
+    - name: Put the new name in user-data so it survives reboots
+      ansible.builtin.lineinfile:
+        path: /boot/firmware/user-data
+        regexp: '^hostname:'
+        line: "hostname: {{ inventory_hostname }}"
+      when: base_user_data.stat.exists
 
 - name: Set the timezone to {{ npec_timezone }}
   community.general.timezone:

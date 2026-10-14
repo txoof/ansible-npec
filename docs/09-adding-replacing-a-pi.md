@@ -8,6 +8,25 @@
 4. `make deploy HOST=npec-rig-04` ([06](./06-deploy-the-app.md)).
 5. `make health HOST=npec-rig-04`.
 
+## Rename a rig (wrong name typed in Imager)
+
+No need to re-flash. Give the rig its proper name in [`inventory/hosts.yml`](../inventory/hosts.yml), using its IP address because the old name is still in use:
+
+```yaml
+        npec-rig-05:
+          ansible_host: 10.248.49.102
+```
+
+Then rename it:
+
+```sh
+make deploy HOST=npec-rig-05 ARGS="--tags hostname"
+```
+
+This changes the hostname, `/etc/hosts`, and the `hostname:` line in `user-data` on the boot partition. The last one matters: Imager's first-boot setup (cloud-init) reapplies that name at every boot, so without it the old name would come back after a reboot. A full `make deploy` does the same rename as part of the base setup.
+
+From now on the rig answers to `npec-rig-05.local`. You can keep `ansible_host` as the IP, or change it to `npec-rig-05.local`.
+
 ## Re-image a rig (new SD card, same name)
 
 A freshly flashed Pi has a new SSH *host key* (its ID card). Your computer remembers the old one and refuses to connect, with **"REMOTE HOST IDENTIFICATION HAS CHANGED"**. That is a safety feature; after a re-image it is expected.
