@@ -57,7 +57,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help setup ping bootstrap harden-ssh deploy deploy-check health health-api \
+.PHONY: help check-ansible setup ping bootstrap harden-ssh deploy deploy-check health health-api \
 	health-system update-os update-app reboot vault-create vault-edit forget-host lint
 
 help: ## Show this list
@@ -66,54 +66,61 @@ help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
 
+# Hidden helper: a clear message instead of "No such file or directory" when Ansible is missing.
+check-ansible:
+	@command -v $(ANSIBLE_PLAYBOOK) >/dev/null 2>&1 || { \
+		echo "Ansible is not installed (or not on your PATH)."; \
+		echo "Install it: docs/01-control-node-mac.md (Mac) or docs/02-control-node-windows.md (Windows)."; \
+		echo "Just installed it? Open a new terminal and try again."; exit 1; }
+
 setup: ## Install the Ansible collections and check the tools are there
 	@command -v $(ANSIBLE_PLAYBOOK) >/dev/null || { echo "ansible is missing: see docs/01 (Mac) or docs/02 (Windows)"; exit 1; }
 	@command -v sshpass >/dev/null || echo "WARNING: sshpass is missing; make bootstrap needs it (docs/01, docs/02)"
 	$(ANSIBLE_GALAXY) collection install -r requirements.yml
 	@$(ANSIBLE) --version | head -n 1
 
-ping: ## Check Ansible can log in to the rig(s)
+ping: check-ansible ## Check Ansible can log in to the rig(s)
 	$(ANSIBLE) $(PING_TARGET) $(VAULT_ARG) -m ansible.builtin.ping $(ARGS)
 
-bootstrap: ## First contact with a new Pi: password login -> key login (asks the Imager password)
+bootstrap: check-ansible ## First contact with a new Pi: password login -> key login (asks the Imager password)
 	$(NEED_TARGET)
 	$(PLAY) playbooks/bootstrap.yml -k -K
 
-harden-ssh: ## Switch off password SSH (only after bootstrap worked)
+harden-ssh: check-ansible ## Switch off password SSH (only after bootstrap worked)
 	$(NEED_TARGET)
 	$(PLAY) playbooks/harden-ssh.yml
 
-deploy: ## Set up the system and the rig app (site.yml); safe to re-run
+deploy: check-ansible ## Set up the system and the rig app (site.yml); safe to re-run
 	$(PLAY) playbooks/site.yml
 
-deploy-check: ## Dry run of deploy: show what would change, change nothing
+deploy-check: check-ansible ## Dry run of deploy: show what would change, change nothing
 	$(PLAY) playbooks/site.yml --check --diff
 
-health: ## Full health report (system + API) with a one-line-per-rig summary
+health: check-ansible ## Full health report (system + API) with a one-line-per-rig summary
 	$(PLAY) playbooks/health.yml
 
-health-api: ## Health report: app/camera API only
+health-api: check-ansible ## Health report: app/camera API only
 	$(PLAY) playbooks/health.yml --tags api
 
-health-system: ## Health report: system only (disk, temperature, updates, service...)
+health-system: check-ansible ## Health report: system only (disk, temperature, updates, service...)
 	$(PLAY) playbooks/health.yml --tags system
 
-update-os: ## Upgrade Raspberry Pi OS in batches (BATCH=3), reboot if needed, health check
+update-os: check-ansible ## Upgrade Raspberry Pi OS in batches (BATCH=3), reboot if needed, health check
 	$(call CONFIRM_FLEET,update the OS on)
 	$(PLAY) $(BATCH_ARG) playbooks/update-os.yml
 
-update-app: ## Update the rig app to npec_rig_version (default main), health check
+update-app: check-ansible ## Update the rig app to npec_rig_version (default main), health check
 	$(PLAY) $(BATCH_ARG) playbooks/update-app.yml
 
-reboot: ## Stop the app cleanly and reboot
+reboot: check-ansible ## Stop the app cleanly and reboot
 	$(call CONFIRM_FLEET,reboot)
 	$(PLAY) $(BATCH_ARG) playbooks/reboot.yml
 
-vault-create: ## Create the encrypted vault that holds the GitHub deploy key
+vault-create: check-ansible ## Create the encrypted vault that holds the GitHub deploy key
 	@[ ! -e $(VAULT_FILE) ] || { echo "$(VAULT_FILE) exists already: use make vault-edit"; exit 1; }
 	$(ANSIBLE_VAULT) create $(VAULT_ARG) $(VAULT_FILE)
 
-vault-edit: ## Edit the encrypted vault
+vault-edit: check-ansible ## Edit the encrypted vault
 	$(ANSIBLE_VAULT) edit $(VAULT_ARG) $(VAULT_FILE)
 
 forget-host: ## Forget a rig's old SSH host key after re-imaging (HOST= or IP=)
@@ -124,7 +131,7 @@ forget-host: ## Forget a rig's old SSH host key after re-imaging (HOST= or IP=)
 	done
 	@echo "If the rig is listed by IP in inventory/hosts.yml, also run: make forget-host IP=<its IP>"
 
-lint: ## Check every playbook for mistakes (syntax check + ansible-lint)
+lint: check-ansible ## Check every playbook for mistakes (syntax check + ansible-lint)
 	@for p in playbooks/[!_]*.yml; do \
 		$(ANSIBLE_PLAYBOOK) --syntax-check "$$p" -e target_hosts=rigs >/dev/null || exit 1; \
 		echo "syntax ok: $$p"; \
