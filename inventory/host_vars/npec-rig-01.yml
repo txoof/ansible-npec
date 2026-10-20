@@ -1,0 +1,3 @@
+---
+# AI HAT+ 2 (Hailo-10H), so it needs the H10 packages instead of the fleet default.
+npec_hailo_package: hailo-h10-all

@@ -33,8 +33,8 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
 
 ## Open decisions (needed before the first deploy)
 
-1. **Deploy key and vault.** Either create a read-only deploy key on `txoof/npec-camera-rig` and a vault (`make vault-create`, password in the git-ignored `.vault_pass`), following [docs/05](docs/05-deploy-key-and-vault.md), or let Claude do it with `gh`. Nothing has been created yet.
-2. **Hailo on `npec-rig-01`.** It has no Hailo board. Add `inventory/host_vars/npec-rig-01.yml` with `npec_hailo_enabled: false`, or leave it on to mirror a real rig. With it on, health reports `hailo: absent` but nothing fails.
+1. ~~Deploy key and vault~~ **Done 2026-10-20.** A read-only deploy key `npec rigs (read-only)` is on `txoof/npec-camera-rig` (it stays private). The private key is in the encrypted `inventory/group_vars/all/vault.yml`, and the password is in the git-ignored `.vault_pass`, which also needs a copy in the password manager. Plain `ansible` commands now need `--vault-password-file .vault_pass`; `make` adds it.
+2. ~~Hailo on `npec-rig-01`~~ **Done 2026-10-20.** An AI HAT+ 2 (Hailo-10H, seen in `lspci`) is fitted. `inventory/host_vars/npec-rig-01.yml` sets `npec_hailo_package: hailo-h10-all`.
 3. **DHCP reservations.** Ask the supervisor. The line for this Pi is `npec-rig-01  wlan0 88:a2:9e:09:6b:82 -> 10.248.49.102`.
 
 ## Resume checklist
