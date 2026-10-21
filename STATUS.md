@@ -55,7 +55,7 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
    - The first `deploy` gave `changed=21` and rebooted once. `health` was OK, but see the camera checks above: that pass means little without a camera.
    - `update-app` moved the app from `d95b4d4` to `bfe0f42`, and its health step passed. It also showed an `item` variable warning, now fixed in `update-app.yml` and `update-os.yml`.
    - The second `deploy` and the second `update-app` both gave `changed=0`.
-4. **Never run for real yet:** `update-os.yml` (6 updates are waiting on `npec-rig-01`) and `reboot.yml`. They have only been syntax-checked and linted.
+4. `update-os` **ran 2026-10-21**: 6 packages (rpicam-apps 1.14, xz, expat), `changed=3`, health OK. No kernel or firmware change, so its reboot branch was skipped and **is still untested**, like `reboot.yml`.
 5. Build the camera checks above, then test with a camera attached.
 
 ## Never
