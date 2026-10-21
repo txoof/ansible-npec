@@ -14,7 +14,7 @@ ansible-playbook playbooks/health.yml [--limit npec-rig-01] [--tags system|api]
 ```
 </details>
 
-Health only **reads**: it changes nothing (the recap always says `changed=0`) and it never runs `rpicam-hello` or `cam-check.sh` (the camera belongs to the running app). It never stops early either: every rig is checked, then you get a summary.
+Health only **reads**: it changes nothing (the recap always says `changed=0`) and it never runs `rpicam-hello` or `cam-check.sh` (the camera belongs to the running app). It finds the camera in the kernel's device list, then asks the app for one snapshot. That opens the camera through the app, but nothing is saved. It never stops early either: every rig is checked, then you get a summary.
 
 ## Reading the output
 
@@ -47,7 +47,9 @@ npec-rig-04      UNREACHABLE could not connect or a check crashed (see above)
 | `service` | `npec-rig.service` state | FAIL if not `active` | `make deploy HOST=...`; logs: `journalctl -u npec-rig -n 100` on the rig. |
 | `app_commit` / `app_upstream` | Commit running on the rig / newest commit of `npec_rig_version` on GitHub | WARN if they differ | `make update-app` ([08](./08-updates.md)). `unknown` upstream means the rig could not reach GitHub. |
 | `hailo` | Hailo firmware version from `hailortcli fw-control identify`, `absent`, or `disabled` | never | `absent` on a rig with a Hailo: reseat the board, `make deploy`, reboot. |
-| `camera_state` | From `GET /camera/health`: `ok`, `restarting`, `failed_to_reopen` | `restarting` = WARN, `failed_to_reopen` = FAIL | Wait a minute and re-check; if it stays, `make reboot HOST=...`. |
+| `cameras` | Camera sensors the kernel found (`npec_camera_sensor`, e.g. `arducam_64mp`), or `none` | WARN if `none`. Then `snapshot`, `camera_state` and `reboot_needed` are not judged | Power off, check the camera and its ribbon cable, boot, then `make health HOST=...`. |
+| `snapshot` | One JPEG asked from the app (`GET /snapshot.jpg`), its size | FAIL if a camera was found but no JPEG came back | Look at `camera_state`; restart the app with `make update-app HOST=...` or reboot. |
+| `camera_state` | From `GET /camera/health`, asked after the snapshot: `ok`, `restarting`, `failed_to_reopen` | `restarting` = WARN, `failed_to_reopen` = FAIL | Wait a minute and re-check; if it stays, `make reboot HOST=...`. |
 | `reboot_needed` | The app says the camera is stuck and only a reboot helps | FAIL if `true` | `make reboot HOST=...` |
 | `last_good_photo_utc` | Time of the last good photo (UTC) | – | Compare with the experiment's schedule. |
 | `restarts_24h` | Camera restarts in the last 24 h | WARN at 3 (`npec_health_restarts_warn`) | Check the camera cable; see the app's camera event log. |

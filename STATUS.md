@@ -37,13 +37,15 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
 2. ~~Hailo on `npec-rig-01`~~ **Done 2026-10-20.** An AI HAT+ 2 (Hailo-10H, seen in `lspci`) is fitted. `inventory/host_vars/npec-rig-01.yml` sets `npec_hailo_package: hailo-h10-all`.
 3. **DHCP reservations.** Ask the supervisor. The line for this Pi is `npec-rig-01  wlan0 88:a2:9e:09:6b:82 -> 10.248.49.102`.
 
-## To build later: camera checks in health
+## Camera checks in health (built 2026-10-21)
 
-`health.yml` passes on a rig with no camera. The app opens the camera lazily and `/camera/health` says `ok` until then ([npec-camera-rig#252](https://github.com/txoof/npec-camera-rig/issues/252)). Plan:
+The app opens the camera lazily, and `/camera/health` says `ok` until then ([npec-camera-rig#252](https://github.com/txoof/npec-camera-rig/issues/252)). So `api.yml` now does this:
+- It counts sensors in `/sys/class/video4linux/v4l-subdev*/name` (matching `npec_camera_sensor`). This never touches libcamera.
+- **No camera** gives one WARN with the fix, and skips the snapshot and the camera-state rules. This also means it doesn't stop `update-app` or `update-os`.
+- **With a camera**, it asks for `GET /snapshot.jpg` first (retrying on 503), then reads `/camera/health`.
 
-1. Count cameras with `rpicam-hello --list-cameras`. **None is a WARN, not a FAIL**, with the fix in the message: attach a camera, then re-run `make health HOST=<rig>`.
-2. Fetch `GET /snapshot.jpg` and expect 200, `image/jpeg` and a sensible size. Use the snapshot, not `POST /capture`, which writes into the rig's photo store. With no camera, that is the same WARN.
-3. Add `make snapshot HOST=<rig>` to save one JPEG to a git-ignored `snapshots/` on the control node.
+Tested: on `npec-rig-01` (no camera) it is a WARN, even after the app had reached `failed_to_reopen`, and `update-app` is not stopped. On `ac-testing` (arducam_64mp) it reports `cameras: arducam_64mp` and a 229 KB snapshot.
+Not built: `make snapshot` (save a JPEG to the control node).
 
 ## Resume checklist
 
@@ -57,7 +59,7 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
    - The second `deploy` and the second `update-app` both gave `changed=0`.
 4. `update-os` **ran 2026-10-21**: 6 packages (rpicam-apps 1.14, xz, expat), `changed=3`, health OK. No kernel or firmware change, so its reboot branch was skipped and **is still untested**.
    `reboot.yml` **ran 2026-10-21**: it stopped the app, rebooted and waited for the app. Health afterwards was OK (uptime 0 min, service active).
-5. Build the camera checks above, then test with a camera attached.
+5. Attach a camera to `npec-rig-01` and check that health turns OK.
 6. **End-to-end test from a fresh SD card**, following only the docs (this also tests the docs):
    1. Flash a new card for `npec-rig-01` with Imager ([docs/03](docs/03-flash-sd-card.md)), choosing **password authentication**.
    2. The Pi has new SSH host keys, so first run `make forget-host IP=<IP>` ([docs/09](docs/09-adding-replacing-a-pi.md)).

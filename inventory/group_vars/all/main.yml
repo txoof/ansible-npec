@@ -32,6 +32,9 @@ npec_apt_packages:
 # --- Camera --------------------------------------------------------------------------------
 # Written to /boot/firmware/config.txt under [all]. camera_auto_detect is switched off.
 npec_camera_overlay: "arducam-64mp,cam0"
+# The sensor's kernel driver name, which health looks for to count cameras
+# ("arducam-64mp" -> "arducam_64mp"). Set it by hand if the overlay is named differently.
+npec_camera_sensor: "{{ npec_camera_overlay.split(',')[0] | replace('-', '_') }}"
 
 # --- Hailo AI accelerator ------------------------------------------------------------------
 npec_hailo_enabled: true
