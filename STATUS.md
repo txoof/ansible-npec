@@ -37,18 +37,26 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
 2. ~~Hailo on `npec-rig-01`~~ **Done 2026-10-20.** An AI HAT+ 2 (Hailo-10H, seen in `lspci`) is fitted. `inventory/host_vars/npec-rig-01.yml` sets `npec_hailo_package: hailo-h10-all`.
 3. **DHCP reservations.** Ask the supervisor. The line for this Pi is `npec-rig-01  wlan0 88:a2:9e:09:6b:82 -> 10.248.49.102`.
 
+## To build later: camera checks in health
+
+`health.yml` passes on a rig with no camera. The app opens the camera lazily and `/camera/health` says `ok` until then ([npec-camera-rig#252](https://github.com/txoof/npec-camera-rig/issues/252)). Plan:
+
+1. Count cameras with `rpicam-hello --list-cameras`. **None is a WARN, not a FAIL**, with the fix in the message: attach a camera, then re-run `make health HOST=<rig>`.
+2. Fetch `GET /snapshot.jpg` and expect 200, `image/jpeg` and a sensible size. Use the snapshot, not `POST /capture`, which writes into the rig's photo store. With no camera, that is the same WARN.
+3. Add `make snapshot HOST=<rig>` to save one JPEG to a git-ignored `snapshots/` on the control node.
+
 ## Resume checklist
 
 1. Power on the test Pi. Check it is reachable: `cd ~/ansible-npec && git pull && make ping HOST=npec-rig-01`.
    - If it's `UNREACHABLE`, its IP probably changed. Find the new IP and run `make onboard NAME=npec-rig-01 IP=<new IP>`, then commit `inventory/hosts.yml`.
-2. Settle the open decisions 1 and 2 above.
-3. The end-to-end test still to run on `npec-rig-01`:
-   1. `make deploy-check HOST=npec-rig-01`, a dry run that stops early on a fresh rig.
-   2. `make deploy HOST=npec-rig-01`. The first run reboots once for the camera overlay.
-   3. `make health HOST=npec-rig-01`, which should be OK or WARN only.
-   4. `make update-app HOST=npec-rig-01`.
-   5. `make deploy HOST=npec-rig-01` again, which must report `changed=0`.
-4. Fix whatever the first real deploy finds. **These have never actually run:** `site.yml`, `update-os.yml`, `update-app.yml`, `reboot.yml`. They have only been syntax-checked and linted.
+2. ~~Settle the open decisions 1 and 2 above.~~ Done.
+3. ~~End-to-end test on `npec-rig-01`~~ **Done 2026-10-21**, no camera attached:
+   - `deploy-check` stopped at the clone, as expected on a fresh rig (git is not installed in check mode).
+   - The first `deploy` gave `changed=21` and rebooted once. `health` was OK, but see the camera checks above: that pass means little without a camera.
+   - `update-app` moved the app from `d95b4d4` to `bfe0f42`, and its health step passed. It also showed an `item` variable warning, now fixed in `update-app.yml` and `update-os.yml`.
+   - The second `deploy` and the second `update-app` both gave `changed=0`.
+4. **Never run for real yet:** `update-os.yml` (6 updates are waiting on `npec-rig-01`) and `reboot.yml`. They have only been syntax-checked and linted.
+5. Build the camera checks above, then test with a camera attached.
 
 ## Never
 

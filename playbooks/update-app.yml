@@ -21,12 +21,14 @@
     - name: Health check
       ansible.builtin.include_role:
         name: health
-        tasks_from: "{{ item }}"
+        tasks_from: "{{ health_step }}"
         apply:
           become: false
       vars:
         health_report_hosts: "{{ ansible_play_batch }}"
       loop: [init, system, api, report]
+      loop_control:
+        loop_var: health_step  # the health tasks run loops of their own on item
 
     - name: Stop here if this rig is not healthy (later batches are not touched)
       ansible.builtin.assert:
