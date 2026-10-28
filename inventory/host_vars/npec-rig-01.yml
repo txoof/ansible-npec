@@ -3,3 +3,6 @@
 npec_hailo_package: hailo-h10-all
 # The label on the camera fitted to this rig. Shown by make health as camera_id.
 rig_camera_id: SN002
+# The development rig (AGENTS.md): the app shows a red leaf in the browser tab (app #320).
+npec_rig_env:
+  NPEC_RIG_ENVIRONMENT: development
