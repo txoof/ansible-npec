@@ -90,9 +90,10 @@ npec_rig_use_deploy_key: true
 # The private deploy key comes from the encrypted vault (inventory/group_vars/all/vault.yml).
 npec_rig_deploy_key: "{{ vault_npec_deploy_key | default('') }}"
 # Branch, tag or commit to run. To roll back, set a tag or commit here and run make update-app.
-# Pinned 2026-10-28 to the commit tested with the Arducam libcamera on npec-rig-01.
-# Back to "main" (or a newer commit) when you want updates again, then make update-app.
-npec_rig_version: ebe7409106175d506cc8b296d123515fae7363dd
+# Pinned 2026-10-28 to the merge of app #321 (red leaf on the development rig), tested on
+# npec-rig-01 as its branch. Back to "main" (or a newer commit) when you want updates again,
+# then make update-app.
+npec_rig_version: 4e2f1b776eb61e988dd8b28f5d83cb63e1208302
 npec_rig_dir: "/home/{{ rig_user }}/npec_camera_rig"
 npec_rig_data_dir: /var/lib/npec-rig
 npec_rig_port: 8000
