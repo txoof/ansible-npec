@@ -25,3 +25,7 @@
     groups: [video, i2c]
     append: true
   notify: Restart npec-rig
+
+- name: Install Arducam's libcamera (the stock one cannot drive this camera)
+  ansible.builtin.import_tasks: arducam_libcamera.yml
+  when: npec_arducam_libcamera_enabled | bool

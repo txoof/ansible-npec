@@ -48,6 +48,35 @@
   register: health_root
   failed_when: false
 
+# A test-bench drop-in can make the app replay saved photos or make up frames; every check above
+# then passes without a camera. Read the service's environment, drop-ins included.
+- name: Read the app's environment
+  ansible.builtin.systemd_service:
+    name: npec-rig
+  register: health_app_env
+  failed_when: false
+
+# libcamera needs a tuning file for the sensor; the stock build has none for the Arducam 64MP.
+- name: Look for libcamera support for the camera
+  ansible.builtin.shell:
+    cmd: ls /usr/share/libcamera/ipa/rpi/*/{{ npec_camera_sensor | quote }}.json 2>/dev/null || true
+  register: health_tuning
+  changed_when: false
+  failed_when: false
+  when: health_cameras | length > 0
+
+- name: Judge the camera source
+  vars:
+    health_fake: "{{ health_app_env.status.Environment | default('') | regex_findall('NPEC_RIG_(?:REPLAY_PHOTOS|SYNTHETIC_CAMERA)=\\S*') }}"
+  ansible.builtin.set_fact:
+    health_fail: >-
+      {{ health_fail
+         + (['app is not using the camera (' ~ health_fake | join(' ') ~ '): remove the drop-in that sets it '
+             ~ '(systemctl cat npec-rig), then sudo systemctl daemon-reload && sudo systemctl restart npec-rig']
+            if health_fake else [])
+         + (['libcamera has no support for ' ~ npec_camera_sensor ~ ': make deploy HOST=' ~ inventory_hostname]
+            if health_cameras | length > 0 and not health_tuning.stdout | default('') else []) }}
+
 # With no camera, the camera rules below would only repeat that, so they make way for one WARN.
 - name: Judge the camera health
   vars:

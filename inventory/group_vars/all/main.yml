@@ -35,6 +35,20 @@ npec_camera_overlay: "arducam-64mp,cam0"
 # The sensor's kernel driver name, which health looks for to count cameras
 # ("arducam-64mp" -> "arducam_64mp"). Set it by hand if the overlay is named differently.
 npec_camera_sensor: "{{ npec_camera_overlay.split(',')[0] | replace('-', '_') }}"
+# The stock Raspberry Pi libcamera has no support for the Arducam 64MP ("Could not create camera
+# helper for arducam_64mp"). For that camera, deploy installs Arducam's build of libcamera0.7 and
+# libcamera-ipa instead and holds them, so update-os cannot swap the stock build back in.
+# The stock python3-libcamera and rpicam-apps work with it.
+npec_arducam_libcamera_enabled: "{{ npec_camera_sensor == 'arducam_64mp' }}"
+# To move to a newer build: pick it from Arducam's list (libcamera_trixie_links.txt in
+# https://github.com/ArduCAM/Arducam-Pivariety-V4L2-Driver/releases/tag/install_script),
+# set the version, replace both checksums (sha256sum of each .deb), then make deploy.
+# Needed when a fresh deploy fails because stock python3-libcamera wants a newer libcamera0.7.
+npec_arducam_libcamera_version: "0.7.2+rpt20261010-2"
+npec_arducam_libcamera_url: "https://github.com/ArduCAM/Arducam-Pivariety-V4L2-Driver/releases/download/libcamera-v0.0.5"
+npec_arducam_libcamera_debs:
+  libcamera0.7: "sha256:ba32a81c5f336d2c6da32885914e351084e9586e2264c8c10bb70ef58b051423"
+  libcamera-ipa: "sha256:ac279cebfe88a966141cfddb397bb0d3dc59d13ef75b463fce3197d20593ec76"
 
 # --- Hailo AI accelerator ------------------------------------------------------------------
 npec_hailo_enabled: true
