@@ -68,7 +68,7 @@ Not built: `make snapshot` (save a JPEG to the control node).
    - Untested: how a fresh deploy behaves once Raspberry Pi releases a libcamera newer than Arducam's (see docs/10).
    - **Versions pinned 2026-10-28** (until further notice): `npec_rig_version` is commit `ebe7409`, and `npec_apt_pins` holds the camera, Hailo, kernel and firmware packages at the versions tested on `npec-rig-01` (docs/08). Tested: a pin blocks an available upgrade (tried with `tzdata`), and `update-os` upgraded 11 other packages but left every pinned one alone.
    - **`npec-rig-01` has camera SN002** (`rig_camera_id` in its host_vars; health shows it as `camera_id`).
-   - Tests that need a reboot are done on `npec-rig-01`.
+   - Since 2026-10-28 `npec-rig-01` is the **development** rig (AGENTS.md). The experiment "development rig" runs on it.
    **Tailscale, installed by hand 2026-10-28** on `npec-rig-01` only (it's not in the playbooks; PLAN.md leaves Tailscale out of the fleet). It's on Aaron's tailnet as `npec-rig-01`, `100.68.69.36`. SSH and the API on port 8000 both work over it, so the rig can still be reached if its LAN IP changes. It's only insurance against that IP change: Tailscale won't be added to other rigs, and the inventory keeps the LAN IP. To find the new LAN IP, run `ssh pi@100.68.69.36 hostname -I`, then re-onboard as usual.
 6. **End-to-end test from a fresh SD card**, following only the docs (this also tests the docs):
    1. Flash a new card for `npec-rig-01` with Imager ([docs/03](docs/03-flash-sd-card.md)), choosing **password authentication**.
@@ -76,6 +76,6 @@ Not built: `make snapshot` (save a JPEG to the control node).
    3. Run `make onboard NAME=npec-rig-01 IP=<IP>`. It's the same serial, so the inventory line should not change (except the IP).
    4. Run `deploy-check`, `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
 
-## Never
+## Rules
 
-Run `site.yml`, `bootstrap`/`onboard`, `update-*` or `reboot` against **`ac-testing`**, the hand-configured rig that is also the control node. Only the read-only `health.yml` is allowed there.
+`npec-rig-01` is **development** and `ac-testing` is **production**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).
