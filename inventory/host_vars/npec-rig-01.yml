@@ -1,3 +1,5 @@
 ---
 # AI HAT+ 2 (Hailo-10H), so it needs the H10 packages instead of the fleet default.
 npec_hailo_package: hailo-h10-all
+# The label on the camera fitted to this rig. Shown by make health as camera_id.
+rig_camera_id: SN002

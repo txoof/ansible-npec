@@ -50,6 +50,28 @@ npec_arducam_libcamera_debs:
   libcamera0.7: "sha256:ba32a81c5f336d2c6da32885914e351084e9586e2264c8c10bb70ef58b051423"
   libcamera-ipa: "sha256:ac279cebfe88a966141cfddb397bb0d3dc59d13ef75b463fce3197d20593ec76"
 
+# --- Pinned package versions -------------------------------------------------------------
+# Held at the versions tested on npec-rig-01 (2026-10-28): the camera stack, the Hailo stack,
+# and the kernel and firmware (the camera and Hailo drivers live there). Written to
+# /etc/apt/preferences.d/npec-pins, so update-os leaves them alone and a fresh deploy installs
+# these versions while the Raspberry Pi archive still lists them (otherwise the newest; check
+# with make health). Other packages, security updates included, still update.
+# To update one: change or delete its line, make deploy, then make update-os on npec-rig-01 first.
+# Keys are apt package names; a "*" matches many ("rpicam-apps*").
+npec_apt_pins:
+  python3-libcamera: "0.7.2+rpt20261009-1"
+  python3-picamera2: "0.3.38-1"
+  "rpicam-apps*": "1.14.0-1"
+  librpicam-app1: "1.14.0-1"
+  "libpisp*": "1.7.0-1"
+  "h10-hailort*": "5.1.1"
+  python3-h10-hailort: "5.1.1-1"
+  hailo-h10-all: "5.1.1"
+  hailo-tappas-core: "5.1.0"
+  python3-hailo-tappas: "5.1.0"
+  "linux-image-*": "1:6.18.50-1+rpt1"
+  raspi-firmware: "1:1.20260915-1"
+
 # --- Hailo AI accelerator ------------------------------------------------------------------
 npec_hailo_enabled: true
 # hailo-all is for Hailo-8 / Hailo-8L (AI Kit, AI HAT+).
@@ -68,7 +90,9 @@ npec_rig_use_deploy_key: true
 # The private deploy key comes from the encrypted vault (inventory/group_vars/all/vault.yml).
 npec_rig_deploy_key: "{{ vault_npec_deploy_key | default('') }}"
 # Branch, tag or commit to run. To roll back, set a tag or commit here and run make update-app.
-npec_rig_version: main
+# Pinned 2026-10-28 to the commit tested with the Arducam libcamera on npec-rig-01.
+# Back to "main" (or a newer commit) when you want updates again, then make update-app.
+npec_rig_version: ebe7409106175d506cc8b296d123515fae7363dd
 npec_rig_dir: "/home/{{ rig_user }}/npec_camera_rig"
 npec_rig_data_dir: /var/lib/npec-rig
 npec_rig_port: 8000

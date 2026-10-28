@@ -13,6 +13,23 @@
   failed_when: base_cloud_init_status.rc not in [0, 2]
   when: base_cloud_init.stat.exists
 
+# Before any install, so a fresh rig gets the pinned versions too. 999: never downgrades a newer
+# installed package (that would take 1000+), but keeps apt from upgrading past the pin.
+- name: Pin the tested package versions
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/npec-pins
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by ansible-npec (npec_apt_pins in inventory/group_vars/all/main.yml).
+      {% for name, version in npec_apt_pins | dictsort %}
+
+      Package: {{ name }}
+      Pin: version {{ version }}
+      Pin-Priority: 999
+      {% endfor %}
+
 - name: Install the system packages
   ansible.builtin.apt:
     name: "{{ npec_apt_packages }}"

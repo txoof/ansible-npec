@@ -91,6 +91,7 @@
     health_info: >-
       {{ health_info | combine({
            'cameras': health_cameras | map('regex_replace', ' .*$', '') | join(', ') or 'none',
+           'camera_id': rig_camera_id | default('not recorded'),
            'snapshot': 'skipped (no camera)' if not health_has_camera
                        else ('ok, ' ~ (health_snapshot.content_length | int // 1024) ~ ' KB' if health_snap_ok
                              else 'HTTP ' ~ health_snapshot.status | default('?')),
