@@ -58,7 +58,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 
 .DEFAULT_GOAL := help
 .PHONY: help check-ansible setup onboard ping bootstrap harden-ssh deploy deploy-check health health-api \
-	health-system update-os update-app reboot vault-create vault-edit forget-host lint
+	health-system update-os update-app reboot poweroff vault-create vault-edit forget-host lint
 
 help: ## Show this list
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
@@ -120,6 +120,10 @@ update-app: check-ansible ## Update the rig app to npec_rig_version (default mai
 reboot: check-ansible ## Stop the app cleanly and reboot
 	$(call CONFIRM_FLEET,reboot)
 	$(PLAY) $(BATCH_ARG) playbooks/reboot.yml
+
+poweroff: check-ansible ## Stop the app cleanly and shut down, to unplug the rig (needs HOST= or IP=)
+	$(NEED_TARGET)
+	$(PLAY) playbooks/poweroff.yml
 
 vault-create: check-ansible ## Create the encrypted vault that holds the GitHub deploy key
 	@[ ! -e $(VAULT_FILE) ] || { echo "$(VAULT_FILE) exists already: use make vault-edit"; exit 1; }

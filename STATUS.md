@@ -59,7 +59,8 @@ Not built: `make snapshot` (save a JPEG to the control node).
    - The second `deploy` and the second `update-app` both gave `changed=0`.
 4. `update-os` **ran 2026-10-21**: 6 packages (rpicam-apps 1.14, xz, expat), `changed=3`, health OK. No kernel or firmware change, so its reboot branch was skipped and **is still untested**.
    `reboot.yml` **ran 2026-10-21**: it stopped the app, rebooted and waited for the app. Health afterwards was OK (uptime 0 min, service active).
-5. Attach a camera to `npec-rig-01` and check that health turns OK.
+5. ~~Attach a camera to `npec-rig-01` and check that health turns OK.~~ **Done 2026-10-28.** Health shows `cameras: arducam_64mp`, `camera_state: ok` and a 273 KB snapshot, and the snapshot was checked by eye (sharp, trays and markers in frame). `update-app` then moved the app from `004ddf3` to `f0d073e` (`changed=4`), and health was OK with no WARNs. The rig is ready to move to another chamber. If its IP changes there, run `make onboard NAME=npec-rig-01 IP=<new IP>` and commit `inventory/hosts.yml`.
+   **Tailscale, installed by hand 2026-10-28** on `npec-rig-01` only (it's not in the playbooks; PLAN.md leaves Tailscale out of the fleet). It's on Aaron's tailnet as `npec-rig-01`, `100.68.69.36`. SSH and the API on port 8000 both work over it, so the rig can still be reached if its LAN IP changes. It's only insurance against that IP change: Tailscale won't be added to other rigs, and the inventory keeps the LAN IP. To find the new LAN IP, run `ssh pi@100.68.69.36 hostname -I`, then re-onboard as usual.
 6. **End-to-end test from a fresh SD card**, following only the docs (this also tests the docs):
    1. Flash a new card for `npec-rig-01` with Imager ([docs/03](docs/03-flash-sd-card.md)), choosing **password authentication**.
    2. The Pi has new SSH host keys, so first run `make forget-host IP=<IP>` ([docs/09](docs/09-adding-replacing-a-pi.md)).

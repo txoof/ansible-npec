@@ -1,0 +1,36 @@
+---
+# Graceful power-off: stop the app first so the camera closes cleanly, then shut down and
+# wait until SSH is gone. Use it before unplugging a rig (to fit a camera, to move it).
+# Someone has to switch it back on by hand, so make refuses to run this without HOST= or IP=.
+#   make poweroff HOST=npec-rig-01
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Power off rigs
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop the app
+      ansible.builtin.systemd_service:
+        name: npec-rig
+        state: stopped
+      failed_when: false
+
+    # Delayed by a few seconds so this task returns before SSH goes away.
+    - name: Power off in 3 seconds
+      ansible.builtin.command: systemd-run --on-active=3 --timer-property=AccuracySec=100ms /usr/bin/systemctl poweroff
+      changed_when: true
+
+    - name: Wait until the rig is off (SSH closed)
+      ansible.builtin.wait_for:
+        host: "{{ ansible_host | default(inventory_hostname) }}"
+        port: 22
+        state: stopped
+        timeout: 120
+      delegate_to: localhost
+      become: false
+
+    - name: Say it is safe to unplug
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} is shutting down. Unplug it once the green LED has stopped flashing (about 10 s)."
