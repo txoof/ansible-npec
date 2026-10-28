@@ -41,9 +41,10 @@
   when: camera_libcamera_missing | length > 0 and not ansible_check_mode
 
 # Not the apt module: its deb: takes one file, and these two need each other in the same call.
+# --no-remove: if stock packages need a newer libcamera than this, stop instead of removing them.
 - name: Install Arducam's libcamera {{ npec_arducam_libcamera_version }}  # noqa: command-instead-of-module
   ansible.builtin.command: >-
-    apt-get install -y --allow-downgrades --allow-change-held-packages
+    apt-get install -y --no-remove --allow-downgrades --allow-change-held-packages
     {% for name in npec_arducam_libcamera_debs %}
     /var/cache/npec-arducam/{{ name }}_{{ npec_arducam_libcamera_version }}_arm64.deb
     {% endfor %}
