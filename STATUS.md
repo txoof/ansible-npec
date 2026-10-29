@@ -12,7 +12,7 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
   - Fleet key installed; password SSH still on; passwordless sudo; renamed from `camera001`; cloud-init switched off; survived a reboot with the name intact.
   - Has **no Hailo board** and **no app deployed yet**.
   - Tested: re-run gives `changed=0`; the same Pi under another name is refused; a name owned by another serial is refused; health shows `WRONG PI` on a serial mismatch.
-- The control node is this Pi (`ac-testing`, user `pi`):
+- The control node is this Pi (`testpi-02`, user `pi`; it was `ac-testing` when this repo was started):
   - Ansible is installed with `pipx` (ansible-core 2.21.5 + ansible-lint) in `~/.local/bin`.
   - `sshpass` is installed with apt.
   - The fleet key is `~/.ssh/npec_fleet_ed25519` (no passphrase). **Back it up.**
@@ -76,6 +76,22 @@ Not built: `make snapshot` (save a JPEG to the control node).
    3. Run `make onboard NAME=npec-rig-01 IP=<IP>`. It's the same serial, so the inventory line should not change (except the IP).
    4. Run `deploy-check`, `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
 
+## NFS shares (2026-10-29)
+
+`make nfs` (roles/nfs, [docs/11](docs/11-nfs-shares.md)) exports `/home/pi` to the Mac's Tailscale address `100.87.112.37` only, following the rules in `txoof/ansible`.
+- **Tested on `npec-rig-01`:** first run `changed=4`, second `changed=0`. `exportfs -v` shows `/home/pi` to `100.87.112.37`. The app was not restarted (its start time is unchanged) and the experiment "development rig" kept running. Health OK, snapshots live (two differ, the image shows the chamber). Not yet tested: a mount from the Mac.
+- **A real mount works:** from `testpi-02`, `npec-rig-01.tail1e0c26.ts.net:/home/pi` mounted over Tailscale with NFSv3 and the Mac's options (through a temporary in-memory export to `testpi-02`, removed afterwards). A file written through it belonged to `pi` on the rig.
+- **Applied to `testpi-02`** (the controller, approved 2026-10-29), with `-c local`: `changed=4`, `/home/pi` exported to `100.87.112.37`, `nfs-server` active and enabled.
+- **The Mac sees all three** (2026-10-29): `/etc/auto_nfs` on `aarons-macbook-air` mounts `~/mnt/ac-testing` (the old hand-written line, renamed from `~/mnt/pi`), `~/mnt/npec-rig-01` and `~/mnt/testpi-02`. The Mac uses that direct map, not txoof's `/etc/auto_pi`, which is now an unused leftover on the Mac.
+- **Not yet applied** (needs the user's approval, AGENTS.md):
+  - `ac-testing`, production. It has hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
+
+## The three Pis (fixed 2026-10-29)
+
+- **development:** `npec-rig-01`, in the inventory.
+- **production:** `ac-testing` (10.248.49.131, Tailscale 100.99.221.85), by hand. Its app answers on port 8000 but runs as a plain `python3` process, not `npec-rig.service`, so `health.yml` (over SSH now, not `-c local`) always reports `FAIL npec-rig service is inactive; not onboarded`. Checked 2026-10-29, `changed=0`.
+- **controller:** `testpi-02` (10.248.49.97, Tailscale 100.96.104.67), this Pi, where the repo runs. Earlier notes called the control node `ac-testing`; that is no longer true.
+
 ## Rules
 
-`npec-rig-01` is **development** and `ac-testing` is **production**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).
+`npec-rig-01` is **development**, `ac-testing` is **production**, and `testpi-02` is the **controller**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).

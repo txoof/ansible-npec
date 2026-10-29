@@ -1,0 +1,96 @@
+---
+# Exports home directories over NFS to single Mac addresses (npec_nfs_clients), never a subnet:
+# write access to a home lets the Mac edit ~/.ssh. Every client user is mapped to the home's
+# owner (all_squash), so files written from the Mac belong to that user.
+# The rules come from txoof/ansible raspberry_pi/nfs_home.yml.
+- name: Check the NFS settings
+  ansible.builtin.assert:
+    that:
+      - npec_nfs_state in ['present', 'absent']
+      - npec_nfs_state == 'absent' or npec_nfs_clients | length > 0
+      - npec_nfs_clients | select('search', '/') | length == 0
+    fail_msg: "npec_nfs_clients must list single addresses (no subnets), and npec_nfs_state must be present or absent."
+    quiet: true
+
+- name: Remove the NFS export
+  ansible.builtin.file:
+    path: "{{ npec_nfs_exports_file }}"
+    state: absent
+  notify: Re-export NFS shares
+  when: npec_nfs_state == 'absent'
+
+- name: Set up the NFS export
+  when: npec_nfs_state == 'present'
+  block:
+    - name: Install the NFS server
+      ansible.builtin.apt:
+        name: nfs-kernel-server
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Look up the users whose homes are exported
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ item }}"
+      loop: "{{ npec_nfs_homes }}"
+      register: npec_nfs_users
+
+    - name: Create /etc/exports.d
+      ansible.builtin.file:
+        path: /etc/exports.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # insecure: the macOS client may connect from a port above 1023.
+    - name: Write the export
+      vars:
+        npec_nfs_options: "rw,sync,no_subtree_check,all_squash,insecure"
+      ansible.builtin.copy:
+        dest: "{{ npec_nfs_exports_file }}"
+        content: |
+          # Managed by ansible-npec (roles/nfs). Clients: {{ npec_nfs_clients | join(', ') }}
+          {% for u in npec_nfs_users.results %}
+          {% set pw = u.ansible_facts.getent_passwd[u.item] %}
+          {% set opts = '(' ~ npec_nfs_options ~ ',anonuid=' ~ pw[1] ~ ',anongid=' ~ pw[2] ~ ')' %}
+          {{ pw[4] }} {{ npec_nfs_clients | map('regex_replace', '$', opts) | join(' ') }}
+          {% endfor %}
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Re-export NFS shares
+
+    - name: Enable and start the NFS server
+      ansible.builtin.systemd_service:
+        name: nfs-server
+        enabled: true
+        state: started
+
+- name: Apply the export now
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the Tailscale name, for the Mac's automount map
+  ansible.builtin.command: tailscale status --json
+  register: npec_nfs_tailscale
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: npec_nfs_state == 'present'
+
+# Mount name on the Mac: <host> for rig_user's home, <host>-<user> for any other user.
+- name: Show the line for /etc/auto_nfs on the Mac
+  vars:
+    npec_nfs_server: >-
+      {{ (npec_nfs_tailscale.stdout | from_json).Self.DNSName | regex_replace('\.$', '')
+         if npec_nfs_tailscale.rc | default(1) == 0 else ansible_host | default(inventory_hostname) }}
+  ansible.builtin.debug:
+    msg: >-
+      {{ npec_nfs_mac_mount_root }}/{{ inventory_hostname ~ ('' if item.item == rig_user else '-' ~ item.item) }}
+      -fstype=nfs,{{ npec_nfs_mac_options }}
+      {{ npec_nfs_server }}:{{ item.ansible_facts.getent_passwd[item.item][4] }}
+  loop: "{{ npec_nfs_users.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: npec_nfs_state == 'present'
