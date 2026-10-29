@@ -125,7 +125,7 @@ poweroff: check-ansible ## Stop the app cleanly and shut down, to unplug the rig
 	$(NEED_TARGET)
 	$(PLAY) playbooks/poweroff.yml
 
-nfs: check-ansible ## Share the rig's home with the Mac over NFS; prints the Mac's auto_pi line
+nfs: check-ansible ## Share the rig's home with the Mac over NFS; prints the Mac's auto_nfs line
 	$(NEED_TARGET)
 	$(PLAY) playbooks/nfs.yml
 

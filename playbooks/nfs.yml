@@ -1,7 +1,7 @@
 ---
 # Share the rig's home directory with the Mac over NFS (roles/nfs). Not part of deploy.
 #   make nfs HOST=npec-rig-01            make nfs-remove HOST=npec-rig-01
-# It does not restart the app. The last task prints the line to add to /etc/auto_pi on the Mac
+# It does not restart the app. The last task prints the line to add to /etc/auto_nfs on the Mac
 # (docs/11-nfs-shares.md).
 - name: Target
   ansible.builtin.import_playbook: _target.yml

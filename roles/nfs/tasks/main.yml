@@ -80,14 +80,14 @@
   when: npec_nfs_state == 'present'
 
 # Mount name on the Mac: <host> for rig_user's home, <host>-<user> for any other user.
-- name: Show the line for /etc/auto_pi on the Mac
+- name: Show the line for /etc/auto_nfs on the Mac
   vars:
     npec_nfs_server: >-
       {{ (npec_nfs_tailscale.stdout | from_json).Self.DNSName | regex_replace('\.$', '')
          if npec_nfs_tailscale.rc | default(1) == 0 else ansible_host | default(inventory_hostname) }}
   ansible.builtin.debug:
     msg: >-
-      {{ inventory_hostname ~ ('' if item.item == rig_user else '-' ~ item.item) }}
+      {{ npec_nfs_mac_mount_root }}/{{ inventory_hostname ~ ('' if item.item == rig_user else '-' ~ item.item) }}
       -fstype=nfs,{{ npec_nfs_mac_options }}
       {{ npec_nfs_server }}:{{ item.ansible_facts.getent_passwd[item.item][4] }}
   loop: "{{ npec_nfs_users.results | default([]) }}"

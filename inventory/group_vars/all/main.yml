@@ -112,9 +112,11 @@ npec_nfs_homes:
 # absent removes the export (the NFS server package stays).
 npec_nfs_state: present
 npec_nfs_exports_file: /etc/exports.d/npec-home.exports
-# Mount options for the Mac's /etc/auto_pi: soft with short timeouts, so Finder gives up
-# quickly when a rig is offline instead of hanging.
-npec_nfs_mac_options: vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks
+# The Mac mounts each share from the direct map /etc/auto_nfs ("/- auto_nfs" in /etc/auto_master)
+# at <root>/<rig name>. Options: soft with short timeouts, so Finder gives up quickly when a
+# rig is offline instead of hanging; noowners, so files show as the Mac user, not uid 1000.
+npec_nfs_mac_mount_root: /Users/aaronciuffo/mnt
+npec_nfs_mac_options: vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks,noowners
 
 # --- Reboots and updates -------------------------------------------------------------------
 # May a playbook reboot a rig when config.txt or the kernel changed? If false it only says so.

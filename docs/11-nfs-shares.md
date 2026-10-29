@@ -15,20 +15,20 @@ make nfs HOST=npec-rig-01
 This installs `nfs-kernel-server`, writes `/etc/exports.d/npec-home.exports`, and doesn't restart the app. The last task prints the line for the Mac's map:
 
 ```
-npec-rig-01 -fstype=nfs,vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks npec-rig-01.tail1e0c26.ts.net:/home/pi
+/Users/aaronciuffo/mnt/npec-rig-01 -fstype=nfs,vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks,noowners npec-rig-01.tail1e0c26.ts.net:/home/pi
 ```
 
 To share more home folders on one Pi, set `npec_nfs_homes` in its host_vars. A user other than `pi` is mounted on the Mac as `<name>-<user>`. To remove the share: `make nfs-remove HOST=npec-rig-01` (the NFS server package stays).
 
 ## On the Mac
 
-The Mac's automount map is `/etc/auto_pi`, mounted at `~/mnt` from `/etc/auto_master`. `txoof/ansible` sets it up with `make mac-automount` (run it again after a macOS upgrade resets `/etc/auto_master`). Add the printed line to `/etc/auto_pi`, then reload:
+The Mac's automount map is the direct map `/etc/auto_nfs`, listed in `/etc/auto_master` as `/- auto_nfs`. Each line starts with the full mount path (`npec_nfs_mac_mount_root`, `/Users/aaronciuffo/mnt`). This differs from `txoof/ansible`, whose `make mac-automount` sets up an indirect map, `/etc/auto_pi` at `~/mnt`; that map isn't used here. Add the printed line to `/etc/auto_nfs`, then reload:
 
 ```sh
 sudo automount -vc
 ```
 
-If you change a line, unmount the old share first: `sudo umount ~/mnt/<name>`.
+If you change a line, unmount the old share first: `sudo umount ~/mnt/<name>`. `noowners` makes the files show as your Mac user; without it they show as uid `1000`. Either way the Pi treats you as `pi` (`all_squash`), so access works the same. If a macOS upgrade drops `/- auto_nfs` from `/etc/auto_master`, add it back and reload.
 
 ## Pis that are not in the inventory
 
