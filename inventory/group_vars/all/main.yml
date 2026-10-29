@@ -101,6 +101,21 @@ npec_rig_port: 8000
 # Leave empty: the app's defaults already point at /var/lib/npec-rig.
 npec_rig_env: {}
 
+# --- NFS shares for the Mac (make nfs, docs/11-nfs-shares.md) --------------------------------
+# Single addresses that may mount the shares, never a subnet. 100.87.112.37 is
+# aarons-macbook-air on Tailscale; the Mac mounts the rigs by their Tailscale names.
+npec_nfs_clients:
+  - 100.87.112.37
+# Users whose home directories are exported.
+npec_nfs_homes:
+  - "{{ rig_user }}"
+# absent removes the export (the NFS server package stays).
+npec_nfs_state: present
+npec_nfs_exports_file: /etc/exports.d/npec-home.exports
+# Mount options for the Mac's /etc/auto_pi: soft with short timeouts, so Finder gives up
+# quickly when a rig is offline instead of hanging.
+npec_nfs_mac_options: vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks
+
 # --- Reboots and updates -------------------------------------------------------------------
 # May a playbook reboot a rig when config.txt or the kernel changed? If false it only says so.
 npec_allow_reboot: true

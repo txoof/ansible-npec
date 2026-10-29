@@ -76,6 +76,15 @@ Not built: `make snapshot` (save a JPEG to the control node).
    3. Run `make onboard NAME=npec-rig-01 IP=<IP>`. It's the same serial, so the inventory line should not change (except the IP).
    4. Run `deploy-check`, `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
 
+## NFS shares (2026-10-29)
+
+`make nfs` (roles/nfs, [docs/11](docs/11-nfs-shares.md)) exports `/home/pi` to the Mac's Tailscale address `100.87.112.37` only, following the rules in `txoof/ansible`.
+- **Tested on `npec-rig-01`:** first run `changed=4`, second `changed=0`. `exportfs -v` shows `/home/pi` to `100.87.112.37`. The app was not restarted (its start time is unchanged) and the experiment "development rig" kept running. Health OK, snapshots live (two differ, the image shows the chamber). Not yet tested: a mount from the Mac.
+- **Not yet applied** (each needs the user's approval, AGENTS.md):
+  - `testpi-02`, the Pi this repo runs on (10.248.49.97, Tailscale 100.96.104.67). It has no NFS server yet.
+  - `ac-testing` (10.248.49.131, Tailscale 100.99.221.85). It has hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
+- **AGENTS.md says the control node is `ac-testing`, but `ansible-npec` runs on `testpi-02`.** `ac-testing` is a separate Pi.
+
 ## Rules
 
 `npec-rig-01` is **development** and `ac-testing` is **production**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).
