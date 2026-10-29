@@ -15,10 +15,12 @@ make nfs HOST=npec-rig-01
 This installs `nfs-kernel-server`, writes `/etc/exports.d/npec-home.exports`, and doesn't restart the app. The last task prints the line for the Mac's map:
 
 ```
-/Users/aaronciuffo/mnt/npec-rig-01 -fstype=nfs,vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks,noowners npec-rig-01.tail1e0c26.ts.net:/home/pi
+/Users/aaronciuffo/mnt/dev -fstype=nfs,vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks,noowners npec-rig-01.tail1e0c26.ts.net:/home/pi
 ```
 
-To share more home folders on one Pi, set `npec_nfs_homes` in its host_vars. A user other than `pi` is mounted on the Mac as `<name>-<user>`. To remove the share: `make nfs-remove HOST=npec-rig-01` (the NFS server package stays).
+The folder name on the Mac is `npec_nfs_mac_name`: the host name unless its host_vars sets another. The Mac has `~/mnt/dev` (`npec-rig-01`), `~/mnt/control` (`testpi-02`) and `~/mnt/prod` (`ac-testing`, a hand-written line). To share more home folders on one Pi, set `npec_nfs_homes` in its host_vars. A user other than `pi` is mounted on the Mac as `<name>-<user>`.
+
+For now this is for development only. It needs Tailscale on the Pi, which only `npec-rig-01` and the controller have. Without Tailscale the printed line uses the rig's lab IP, which can change, and works only while the Mac is on the lab network (its lab address would also have to be in `npec_nfs_clients`). To remove the share: `make nfs-remove HOST=npec-rig-01` (the NFS server package stays).
 
 ## On the Mac
 

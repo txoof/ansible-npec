@@ -6,3 +6,5 @@ rig_camera_id: SN002
 # The development rig (AGENTS.md): the app shows a red leaf in the browser tab (app #320).
 npec_rig_env:
   NPEC_RIG_ENVIRONMENT: development
+# Its NFS share on the Mac: ~/mnt/dev (make nfs, docs/11).
+npec_nfs_mac_name: dev
