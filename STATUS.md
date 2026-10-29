@@ -80,8 +80,9 @@ Not built: `make snapshot` (save a JPEG to the control node).
 
 `make nfs` (roles/nfs, [docs/11](docs/11-nfs-shares.md)) exports `/home/pi` to the Mac's Tailscale address `100.87.112.37` only, following the rules in `txoof/ansible`.
 - **Tested on `npec-rig-01`:** first run `changed=4`, second `changed=0`. `exportfs -v` shows `/home/pi` to `100.87.112.37`. The app was not restarted (its start time is unchanged) and the experiment "development rig" kept running. Health OK, snapshots live (two differ, the image shows the chamber). Not yet tested: a mount from the Mac.
-- **Not yet applied** (each needs the user's approval, AGENTS.md):
-  - `testpi-02`, the controller. It has no NFS server yet.
+- **A real mount works:** from `testpi-02`, `npec-rig-01.tail1e0c26.ts.net:/home/pi` mounted over Tailscale with NFSv3 and the Mac's options (through a temporary in-memory export to `testpi-02`, removed afterwards). A file written through it belonged to `pi` on the rig.
+- **Applied to `testpi-02`** (the controller, approved 2026-10-29), with `-c local`: `changed=4`, `/home/pi` exported to `100.87.112.37`, `nfs-server` active and enabled.
+- **Not yet applied** (needs the user's approval, AGENTS.md):
   - `ac-testing`, production. It has hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
 
 ## The three Pis (fixed 2026-10-29)
