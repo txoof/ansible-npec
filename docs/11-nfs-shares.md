@@ -32,4 +32,4 @@ If you change a line, unmount the old share first: `sudo umount ~/mnt/<name>`.
 
 ## Pis that are not in the inventory
 
-The control node and `ac-testing` are not in the inventory, and AGENTS.md keeps playbooks off them. Their shares are set up by hand, with the same file the role writes, in `/etc/exports.d/npec-home.exports`, followed by `sudo exportfs -ra`.
+The controller (`testpi-02`) and production (`ac-testing`) are not in the inventory, and each change to them needs approval (AGENTS.md). On the controller, `playbooks/nfs.yml` runs with a local connection. On `ac-testing` the share is set up by hand, with the same file the role writes, in `/etc/exports.d/npec-home.exports`, followed by `sudo exportfs -ra`.
