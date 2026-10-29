@@ -1,0 +1,5 @@
+---
+# The controller (AGENTS.md). Not in inventory/hosts.yml, so no rig playbook reaches it; these
+# settings apply when a playbook is run on it with -i 'testpi-02,' -c local.
+# Its NFS share on the Mac: ~/mnt/control (make nfs, docs/11).
+npec_nfs_mac_name: control
