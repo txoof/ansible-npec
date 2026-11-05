@@ -1,0 +1,32 @@
+---
+# Find out which Hailo board, if any, is fitted. Read-only (lspci), so it also runs in dry runs
+# and in make health. Sets:
+#   hailo_device   PCI device ID ('2864', '45c4') or '' when there is no Hailo board
+#   hailo_enabled  true when the Hailo software should be installed / checked
+#   hailo_package  the apt package for this board (npec_hailo_packages), or '' when none
+# npec_hailo_enabled: false skips all of it, even with a board fitted.
+- name: Look for a Hailo board on the PCIe bus (vendor 1e60)
+  ansible.builtin.command: "lspci -n -d 1e60:"
+  register: hailo_lspci
+  changed_when: false
+  check_mode: false
+  when: npec_hailo_enabled | string | lower != 'false'
+
+- name: Note which Hailo board is fitted
+  ansible.builtin.set_fact:
+    hailo_device: "{{ (hailo_lspci.stdout | default('') | regex_search('1e60:([0-9a-f]{4})', '\\1') or [''])
+                      | first }}"
+
+- name: Choose the Hailo package for this board
+  ansible.builtin.set_fact:
+    hailo_enabled: "{{ hailo_device != '' }}"
+    hailo_package: "{{ npec_hailo_packages[hailo_device] | default('') if hailo_device != '' else '' }}"
+
+- name: Stop on a Hailo board this repo does not know
+  ansible.builtin.assert:
+    that: not hailo_enabled or hailo_package != ''
+    fail_msg: >-
+      lspci shows a Hailo board with PCI ID 1e60:{{ hailo_device }}, which is not in
+      npec_hailo_packages (inventory/group_vars/all/main.yml). Find its package in
+      https://www.raspberrypi.com/documentation/computers/ai.html and add it there.
+    quiet: true

@@ -1,4 +1,4 @@
-# 02 · Set up Windows (WSL2) as the control node
+# 02. Set up Windows (WSL2) as the control node
 
 Ansible does not run on Windows itself. It runs inside **WSL2**, a small Ubuntu Linux that Windows can run next to your normal programs. You do this once per PC. It takes about 20 minutes.
 
@@ -101,7 +101,7 @@ ping -c 3 npec-rig-01.local
 ```
 
 - If you get replies, `.local` names work for you.
-- If you get `Name or service not known` (most likely), put the Pi's **IP address** in the inventory instead. For example, in [`inventory/hosts.yml`](../inventory/hosts.yml):
+- If you get `Name or service not known` (most likely), put the Pi's **IP address** in the inventory instead. For example, in `inventory/local.yml`:
   ```yaml
   npec-rig-01:
     ansible_host: 192.168.1.51

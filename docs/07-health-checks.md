@@ -36,20 +36,20 @@ npec-rig-04      UNREACHABLE could not connect or a check crashed (see above)
 
 | Field | Meaning | WARN / FAIL when | What to do |
 |---|---|---|---|
-| `uptime` | Time since the last boot | – | – |
+| `uptime` | Time since the last boot | - | - |
 | `throttled` | `vcgencmd get_throttled`. `0x0` is good | WARN if not `0x0` | Bits `0x1`/`0x10000` = under-voltage now / since boot: use the official 27 W power supply. `0x4`/`0x40000` = throttled: check cooling. |
-| `temp_c` | CPU temperature | WARN at 75 °C (`npec_health_temp_warn_c`) | Check the fan / airflow in the chamber. |
+| `temp_c` | CPU temperature | WARN at 75 C (`npec_health_temp_warn_c`) | Check the fan / airflow in the chamber. |
 | `disk_used_pct` | How full `/` and `/var/lib/npec-rig` are | WARN at 85 % (`npec_health_disk_warn_percent`) | Export and remove old experiments. |
-| `mem_available_mb` | Free memory | – | – |
+| `mem_available_mb` | Free memory | - | - |
 | `failed_units` | `systemctl --failed` | WARN if any | `ssh` in and run `systemctl status <unit>`. |
-| `pending_upgrades` | Packages with an update waiting | – (info) | `make update-os` when convenient. |
+| `pending_upgrades` | Packages with an update waiting | - (info) | `make update-os` when convenient. |
 | `reboot_pending` | A new kernel is installed but not running, or `/var/run/reboot-required` exists | WARN | `make reboot HOST=...` between experiments. |
 | `service` | `npec-rig.service` state | FAIL if not `active` | `make deploy HOST=...`; logs: `journalctl -u npec-rig -n 100` on the rig. |
 | `app_commit` / `app_upstream` | Commit running on the rig / newest commit of `npec_rig_version` on GitHub | WARN if they differ | `make update-app` ([08](./08-updates.md)). `unknown` upstream means the rig could not reach GitHub. |
-| `hailo` | Hailo firmware version from `hailortcli fw-control identify`, `absent`, or `disabled` | never | `absent` on a rig with a Hailo: reseat the board, `make deploy`, reboot. |
+| `hailo` | Hailo firmware version from `hailortcli fw-control identify`; `none fitted` (lspci finds no Hailo board); `absent` (board found, but it does not answer); `disabled` (`npec_hailo_enabled: false`) | never | `absent`: `make deploy`, then reboot. `none fitted` on a rig that has a board: power off, reseat it, power on. |
 | `camera_state` | From `GET /camera/health`: `ok`, `restarting`, `failed_to_reopen` | `restarting` = WARN, `failed_to_reopen` = FAIL | Wait a minute and re-check; if it stays, `make reboot HOST=...`. |
 | `reboot_needed` | The app says the camera is stuck and only a reboot helps | FAIL if `true` | `make reboot HOST=...` |
-| `last_good_photo_utc` | Time of the last good photo (UTC) | – | Compare with the experiment's schedule. |
+| `last_good_photo_utc` | Time of the last good photo (UTC) | - | Compare with the experiment's schedule. |
 | `restarts_24h` | Camera restarts in the last 24 h | WARN at 3 (`npec_health_restarts_warn`) | Check the camera cable; see the app's camera event log. |
 | `photos_flagged` | Recent photos fall inside the window after a camera fault | WARN if `true` | Those photos are not covered by validation; note it for the experiment. |
 | API not answering | `GET /camera/health` failed | FAIL | Service down or app crashed: check `journalctl -u npec-rig`. |

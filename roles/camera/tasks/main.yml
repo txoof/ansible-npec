@@ -25,3 +25,8 @@
     groups: [video, i2c]
     append: true
   notify: Restart npec-rig
+
+# Arducam 64MP Hawkeye only: Arducam's own libcamera build (adds the sensor's tuning file).
+- name: Arducam 64MP Hawkeye libcamera packages
+  ansible.builtin.import_tasks: arducam64.yml
+  when: npec_camera_arducam64 | bool

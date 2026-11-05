@@ -2,7 +2,7 @@
 #
 #   make <target> [HOST=npec-rig-01 | IP=192.168.1.50] [BATCH=1] [ARGS="--check --diff"]
 #
-#   HOST=  rig name(s) from inventory/hosts.yml, comma separated (HOST=npec-rig-01,npec-rig-02)
+#   HOST=  rig name(s) from inventory/local.yml, comma separated (HOST=npec-rig-01,npec-rig-02)
 #   IP=    a Pi that is not in the inventory yet (usually right after flashing)
 #   none   the whole fleet (group "rigs")
 #
@@ -11,10 +11,12 @@
 ANSIBLE          ?= ansible
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_GALAXY   ?= ansible-galaxy
-ANSIBLE_VAULT    ?= ansible-vault
 ANSIBLE_LINT     ?= ansible-lint
-VAULT_FILE       := inventory/group_vars/all/vault.yml
-VAULT_PASS_FILE  := .vault_pass
+# Your own operator key (make setup creates it). It never leaves this computer and is never in
+# the repo: first-contact.sh puts its public half on each rig, using the rig password once.
+OPERATOR_KEY     := $(HOME)/.ssh/npec_ed25519
+OPERATOR_ID      := $(shell id -un)@$(shell hostname -s)
+RIG_USER         := pi
 
 comma := ,
 empty :=
@@ -39,14 +41,7 @@ ifdef BATCH
 BATCH_ARG := -e update_batch=$(BATCH)
 endif
 
-# Vault password: from .vault_pass if it exists, otherwise ask (only once a vault exists).
-ifneq ($(wildcard $(VAULT_PASS_FILE)),)
-VAULT_ARG := --vault-password-file $(VAULT_PASS_FILE)
-else ifneq ($(wildcard $(VAULT_FILE)),)
-VAULT_ARG := --ask-vault-pass
-endif
-
-PLAY = $(ANSIBLE_PLAYBOOK) $(VAULT_ARG) $(TARGET) $(ARGS)
+PLAY = $(ANSIBLE_PLAYBOOK) $(TARGET) $(ARGS)
 
 # Refuse to run without HOST or IP.
 NEED_TARGET = @if [ -z "$(HOST)$(IP)" ]; then \
@@ -57,8 +52,8 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible setup onboard ping bootstrap harden-ssh deploy deploy-check health health-api \
-	health-system update-os update-app reboot vault-create vault-edit forget-host lint
+.PHONY: help check-ansible ensure-key setup onboard imager-key add-key ping harden-ssh deploy deploy-check health \
+	health-api health-system update-os update-app reboot forget-host lint
 
 help: ## Show this list
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
@@ -73,25 +68,36 @@ check-ansible:
 		echo "Install it: docs/01-control-node-mac.md (Mac) or docs/02-control-node-windows.md (Windows)."; \
 		echo "Just installed it? Open a new terminal and try again."; exit 1; }
 
-setup: ## Install the Ansible collections and check the tools are there
-	@command -v $(ANSIBLE_PLAYBOOK) >/dev/null || { echo "ansible is missing: see docs/01 (Mac) or docs/02 (Windows)"; exit 1; }
-	@command -v sshpass >/dev/null || echo "WARNING: sshpass is missing; make bootstrap needs it (docs/01, docs/02)"
+# Hidden helper: create your operator key the first time.
+# Nobody has to know about SSH keys: setup, onboard and add-key all call this.
+ensure-key:
+	@mkdir -p "$(HOME)/.ssh" && chmod 700 "$(HOME)/.ssh"
+	@[ -f "$(OPERATOR_KEY)" ] || { ssh-keygen -q -t ed25519 -N "" -C "npec $(OPERATOR_ID)" -f "$(OPERATOR_KEY)" && \
+		echo "Created your operator key $(OPERATOR_KEY)."; }
+
+setup: check-ansible ensure-key ## Install the Ansible collections and create your operator key
 	$(ANSIBLE_GALAXY) collection install -r requirements.yml
 	@$(ANSIBLE) --version | head -n 1
 
 ping: check-ansible ## Check Ansible can log in to the rig(s)
-	$(ANSIBLE) $(PING_TARGET) $(VAULT_ARG) -m ansible.builtin.ping $(ARGS)
+	$(ANSIBLE) $(PING_TARGET) -m ansible.builtin.ping $(ARGS)
 
-onboard: check-ansible ## Add a new Pi to the fleet: make onboard NAME=npec-rig-01 IP=10.248.49.102
-	@if [ -z "$(NAME)" ] || [ -z "$(IP)" ]; then \
-		echo "Usage: make onboard NAME=npec-rig-01 IP=10.248.49.102  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
-	$(ANSIBLE_PLAYBOOK) $(VAULT_ARG) playbooks/onboard.yml -e rig_name=$(NAME) -e rig_ip=$(IP) -k -K $(ARGS)
+onboard: check-ansible ## Add a Pi to the fleet: make onboard IP=10.248.49.102 [NAME=npec-rig-01 to set or change its name]
+	@if [ -z "$(IP)" ]; then \
+		echo "Usage: make onboard IP=10.248.49.102  [NAME=npec-rig-01]  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
+	@$(MAKE) --no-print-directory ensure-key
+	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
+	$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) -e rig_ip=$(IP) $(ARGS)
 
-bootstrap: check-ansible ## Only the key setup (password -> key), without adding to the inventory; onboard does this too
-	$(NEED_TARGET)
-	$(PLAY) playbooks/bootstrap.yml -k -K
+imager-key: ensure-key ## Print your public key, for Imager's public-key option (docs/03, optional)
+	@cat "$(OPERATOR_KEY).pub"
+	@if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$(OPERATOR_KEY).pub"; echo "(copied to the clipboard)"; fi
 
-harden-ssh: check-ansible ## Switch off password SSH (only after bootstrap worked)
+add-key: ensure-key ## Reach a rig this computer has never logged in to (asks its password once): make add-key IP=...
+	@[ -n "$(IP)" ] || { echo "Usage: make add-key IP=10.248.49.102"; exit 1; }
+	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
+
+harden-ssh: check-ansible ## Switch off password SSH (only after onboard worked)
 	$(NEED_TARGET)
 	$(PLAY) playbooks/harden-ssh.yml
 
@@ -121,20 +127,13 @@ reboot: check-ansible ## Stop the app cleanly and reboot
 	$(call CONFIRM_FLEET,reboot)
 	$(PLAY) $(BATCH_ARG) playbooks/reboot.yml
 
-vault-create: check-ansible ## Create the encrypted vault that holds the GitHub deploy key
-	@[ ! -e $(VAULT_FILE) ] || { echo "$(VAULT_FILE) exists already: use make vault-edit"; exit 1; }
-	$(ANSIBLE_VAULT) create $(VAULT_ARG) $(VAULT_FILE)
-
-vault-edit: check-ansible ## Edit the encrypted vault
-	$(ANSIBLE_VAULT) edit $(VAULT_ARG) $(VAULT_FILE)
-
 forget-host: ## Forget a rig's old SSH host key after re-imaging (HOST= or IP=)
 	$(NEED_TARGET)
 	@for n in $(NAMES); do \
 		ssh-keygen -R "$$n"; \
 		case "$$n" in *[!0-9.]*) ssh-keygen -R "$$n.local" ;; esac; \
 	done
-	@echo "If the rig is listed by IP in inventory/hosts.yml, also run: make forget-host IP=<its IP>"
+	@echo "If the rig is listed by IP in inventory/local.yml, also run: make forget-host IP=<its IP>"
 
 lint: check-ansible ## Check every playbook for mistakes (syntax check + ansible-lint)
 	@for p in playbooks/[!_]*.yml; do \

@@ -1,4 +1,4 @@
-# 03 · Flash an SD card
+# 03. Flash an SD card
 
 You do this for every new rig, and again whenever you replace a rig's SD card. It takes about 10 minutes per card.
 
@@ -15,10 +15,10 @@ Download it from <https://www.raspberrypi.com/software/>:
 
 ## 2. Choose device, OS and storage
 
-Imager is a wizard. The tabs along the side are **Device → OS → Storage → Customisation → Writing → Done**. Click **Next** after each one.
+Imager is a wizard. The tabs along the side are **Device -> OS -> Storage -> Customisation -> Writing -> Done**. Click **Next** after each one.
 
 1. **Device:** choose **Raspberry Pi 5**.
-2. **OS:** choose **Raspberry Pi OS (other)** → **Raspberry Pi OS Lite (64-bit)**. Lite has no desktop, which is what the rigs use.
+2. **OS:** choose **Raspberry Pi OS (other)** -> **Raspberry Pi OS Lite (64-bit)**. Lite has no desktop, which is what the rigs use.
 3. **Storage:** put the SD card in and choose it. Leave **Exclude system drives** ticked, so you can't erase your own computer's disk by mistake.
 
 Next comes **Customisation**. Fill in every step below. These settings are what let Ansible find and log in to the Pi.
@@ -27,7 +27,7 @@ Next comes **Customisation**. Fill in every step below. These settings are what 
 
 Type the name the rig will have, `npec-rig-NN`, where `NN` is its two-digit number: `npec-rig-01`, `npec-rig-02`, ..., `npec-rig-15`. Use only lowercase letters, digits and hyphens.
 
-Don't worry about typos: `make onboard` gives the Pi its fleet name anyway ([04](./04-onboard-a-new-pi.md)).
+This is the rig's name from now on: `make onboard` reads it from the Pi. A typo is not a problem: onboard stops, says the name it expected, and you run it again with `NAME=npec-rig-NN`, which renames the Pi ([04](./04-onboard-a-new-pi.md)).
 
 ## 4. Localisation
 
@@ -41,7 +41,7 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 **User:**
 - Username: **`pi`** (exactly this; the playbooks expect it).
-- Password: pick one and **write it down**. You need it once, for `make onboard`. Use the same password for every rig to keep things simple.
+- Password: the team's rig password. `make onboard` asks for it once, the first time your computer meets this Pi. People also use it to log in by hand (`ssh pi@<IP>`, or a screen and keyboard).
 
 **Wi-Fi:** if the rig uses Wi-Fi, enter the network name (**SSID**) and password. Tick **Hidden SSID** only if the network is hidden. If the rig uses an Ethernet cable, skip Wi-Fi.
 
@@ -49,15 +49,13 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 Turn on **Enable SSH** and choose **Use password authentication**.
 
-> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts *only* that key: nobody can log in with the password, and `make onboard` cannot reach it. If that happened, re-flash the card with password authentication selected.
+> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts only that key, and `make onboard` stops with "the Pi accepts only keys, and not yours". If that happened, re-flash the card with password authentication selected.
 
-`make onboard` logs in once with this password, installs the fleet key, and from then on Ansible uses the key.
+You don't need to know anything about SSH keys: `make onboard` makes one for you, asks for the password once, and from then on uses the key.
 
-<details><summary>Advanced: use public-key authentication instead</summary>
+<details><summary>Optional: public-key authentication, so onboard asks nothing</summary>
 
-If the fleet key already exists on this computer (`~/.ssh/npec_fleet_ed25519.pub`), you can choose **public-key authentication** and give Imager that `.pub` file. Then no password login is needed at all. When `make onboard` asks `SSH password:`, just press Enter. This is also the way to go if you can't install `sshpass` (see [01](./01-control-node-mac.md#if-sshpass-will-not-install)).
-
-Imager may offer a different key it found on your computer. Make sure it is the **npec_fleet_ed25519.pub** one.
+Choose **Use public-key authentication** and paste the line that `make imager-key` prints (on a Mac it is also on the clipboard). It ends with `npec <you>@<computer>`; Imager may offer a different key it found, so check. Then `make onboard` never asks for the password, and it turns password login back on for people. Other operators reach this Pi with `make add-key IP=...` (asks the rig password once).
 </details>
 
 ## 7. Raspberry Pi Connect
@@ -75,7 +73,7 @@ Leave it **off**. The rigs don't use it.
 
 ## 9. First boot
 
-1. Put the card in the Pi 5, connect the camera, the network cable (if any), and power.
+1. Put the card in the Pi 5, connect the camera, the network cable (if any), and power. To fit the camera and its cable (CAM0), follow [Camera and Pi Installation](https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation) in the npec-camera-rig hardware docs.
 2. Wait **3 to 5 minutes**. On first boot the Pi sets itself up from the settings Imager wrote to the card (Pi OS uses cloud-init for this) and may reboot once by itself. Don't unplug it during this time.
 
 ## Finding the Pi's IP address

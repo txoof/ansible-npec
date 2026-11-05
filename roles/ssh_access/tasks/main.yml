@@ -1,9 +1,6 @@
 ---
-- name: Install the fleet public key for {{ rig_user }}
-  ansible.posix.authorized_key:
-    user: "{{ rig_user }}"
-    key: "{{ lookup('file', (npec_fleet_key | expanduser) ~ '.pub') }}"
-    state: present
+# Each operator's key is put on the rig by scripts/first-contact.sh (make onboard, make add-key),
+# from that operator's own computer. Keys are never stored in this repo.
 
 - name: Let the rig user use sudo without a password
   ansible.builtin.copy:
@@ -15,8 +12,8 @@
     validate: /usr/sbin/visudo -cf %s
 
 # sshd uses the FIRST value it reads. 10-npec.conf sorts before 50-cloud-init.conf (written by
-# Imager), so ours wins. Bootstrap writes it only if it is missing (force: false), so re-running
-# bootstrap never undoes harden-ssh.
+# Imager), so ours wins. Written only if it is missing (force: false), so re-running onboard
+# never undoes harden-ssh.
 - name: Write the SSH server settings
   ansible.builtin.template:
     src: 10-npec.conf.j2
@@ -26,4 +23,5 @@
     mode: "0644"
     force: "{{ npec_ssh_force_config | default(false) }}"
     validate: /usr/sbin/sshd -t -f %s
+  register: ssh_access_config
   notify: Reload sshd

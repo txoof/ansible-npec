@@ -3,6 +3,5 @@ profile: moderate
 exclude_paths:
   - collections/
   - .ansible/
-  - inventory/group_vars/all/vault.yml
 skip_list:
   - var-naming[no-role-prefix]   # tunables live in group_vars/all/main.yml, shared by several roles

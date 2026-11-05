@@ -11,12 +11,12 @@
     health_fail: >-
       {{ health_fail
          + (['WRONG PI: ' ~ ansible_host | default(inventory_hostname) ~ ' is serial ' ~ rig_serial_seen
-             ~ ', inventory says ' ~ rig_serial ~ '. Its address changed: fix inventory/hosts.yml']
+             ~ ', inventory says ' ~ rig_serial ~ '. Its address changed: fix inventory/local.yml']
             if rig_serial is defined and rig_serial_seen and rig_serial | string | lower != rig_serial_seen
             else []) }}
     health_warn: >-
       {{ health_warn
-         + (['not onboarded (no serial in inventory/hosts.yml): make onboard NAME=' ~ inventory_hostname
+         + (['not onboarded (no serial in inventory/local.yml): make onboard NAME=' ~ inventory_hostname
              ~ ' IP=' ~ ansible_host | default('?')]
             if rig_serial is not defined and inventory_hostname is not match('^[0-9.]+$') else []) }}
 
@@ -113,20 +113,26 @@
             if health_deployed and health_upstream and health_deployed != health_upstream
                and not health_deployed.startswith(npec_rig_version) else []) }}
 
+- name: Detect the Hailo board
+  ansible.builtin.include_role:
+    name: hailo
+    tasks_from: detect
+
 - name: Ask the Hailo accelerator who it is
   ansible.builtin.shell:
     cmd: command -v hailortcli >/dev/null && timeout 20 hailortcli fw-control identify
   register: health_hailo
   changed_when: false
   failed_when: false
-  when: npec_hailo_enabled
+  when: hailo_enabled | bool
 
 # Reported, never a failure: a rig without a working Hailo still takes photos.
 - name: Note the Hailo state
   ansible.builtin.set_fact:
     health_info: >-
       {{ health_info | combine({'hailo':
-           'disabled' if not npec_hailo_enabled
+           ('disabled' if npec_hailo_enabled | string | lower == 'false' else 'none fitted')
+             if not hailo_enabled | bool
            else (((health_hailo.stdout | default('') | regex_search('Firmware Version:\s*(.+)', '\1')) or ['present']) | first
                  | trim | regex_replace('^', 'fw ')
                  if health_hailo.rc | default(1) == 0 else 'absent')}) }}

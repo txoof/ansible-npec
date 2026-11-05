@@ -1,4 +1,4 @@
-# 05 · Deploy key and vault
+# 05. Deploy key and vault
 
 The app code lives in a **private** GitHub repo, `txoof/npec-camera-rig`. Each rig needs permission to download it. You give them a **deploy key**: an SSH key that can only *read* that one repo. Its private half is stored in the encrypted **vault**, and Ansible copies it to each rig.
 
@@ -18,7 +18,7 @@ This creates two files:
 
 ## 2. Add the public key to GitHub
 
-1. Open <https://github.com/txoof/npec-camera-rig> → **Settings** → **Deploy keys** → **Add deploy key**.
+1. Open <https://github.com/txoof/npec-camera-rig> -> **Settings** -> **Deploy keys** -> **Add deploy key**.
 2. **Title:** `npec rigs (read-only)`.
 3. **Key:** paste the contents of the `.pub` file. Show it with:
    ```sh
@@ -140,5 +140,5 @@ Then no key is needed at all:
    ansible rigs -m ansible.builtin.command \
      -a "git -C /home/pi/npec_camera_rig remote set-url origin https://github.com/txoof/npec-camera-rig.git"
    ```
-3. Delete the deploy key on GitHub (**Settings** → **Deploy keys** → **Delete**).
+3. Delete the deploy key on GitHub (**Settings** -> **Deploy keys** -> **Delete**).
 4. Remove the secret: either delete the `vault_npec_deploy_key` entry with `make vault-edit`, or remove the vault entirely with `git rm inventory/group_vars/all/vault.yml` and commit. The old key file stays on each rig in `~/.ssh/npec_deploy_key`, but it no longer works once deleted on GitHub.

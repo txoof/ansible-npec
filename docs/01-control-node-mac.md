@@ -1,6 +1,6 @@
-# 01 · Set up a Mac as the control node
+# 01. Set up a Mac as the control node
 
-You do this once per Mac. It takes about 15 minutes. Open the **Terminal** app (Applications → Utilities → Terminal) and type the commands there.
+You do this once per Mac. It takes about 15 minutes. Open the **Terminal** app (Applications -> Utilities -> Terminal) and type the commands there.
 
 ## 1. Install the Apple command line tools
 

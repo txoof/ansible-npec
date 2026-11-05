@@ -1,72 +1,113 @@
 ---
 # Bring a freshly flashed Pi into the fleet, in one go:
-#   make onboard NAME=npec-rig-01 IP=10.248.49.102     (asks the password set in Imager)
-# 1. checks the name, 2. installs the fleet key + sudo rule (password login stays on),
-# 3. proves key login, 4. reads the Pi's serial number and MAC addresses and checks it is not
-# already in the fleet under another name, 5. adds/updates the rig in inventory/hosts.yml,
-# 6. renames the Pi to NAME, 7. prints the line to send IT for a fixed (reserved) address.
+#   make onboard IP=10.248.49.102                  name taken from the Pi (hostname set in Imager)
+#   make onboard NAME=npec-rig-01 IP=10.248.49.102  set or change the name
+# make first runs scripts/first-contact.sh: it creates your operator key if needed and, if the Pi
+# does not know it yet, asks once for the rig password and installs it. This playbook then only
+# uses that key:
+# 1. reads the name from the Pi (or takes NAME) and checks it, 2. checks key login and sudo, 3. reads the Pi's serial number and MAC
+# addresses and checks it is not already in the fleet under another name, 4. installs the
+# sudo rule and turns on password login, 5. adds/updates the rig in
+# inventory/local.yml, 6. renames the Pi if NAME differs, 7. prints the line for a fixed (reserved) address.
 #
 # The board serial number is the Pi's identity (the MACs are recorded for IT):
 #   same NAME + same serial  -> the same Pi (re-imaged or new IP): the entry is updated
 #   same serial, other NAME  -> refused: this Pi is already in the fleet
 #   same NAME, other serial  -> refused: the name belongs to a different Pi
 # Next step: make deploy HOST=NAME.
-- name: Check the name
+- name: Check the address
   hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check IP was given
+      ansible.builtin.assert:
+        that: rig_ip | default('') | length > 0
+        fail_msg: "Usage: make onboard IP=10.248.49.102   (or NAME=npec-rig-NN IP=... to set or change the name)"
+        quiet: true
+
+    - name: Remember the Pi by its address until its name is known
+      ansible.builtin.add_host:
+        name: "{{ rig_ip }}"
+        ansible_host: "{{ rig_ip }}"
+        groups: onboard_probe
+        # Key only: never fall back to a password prompt.
+        ansible_ssh_extra_args: "-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o IdentitiesOnly=yes"
+      changed_when: false
+
+# The name comes from the Pi itself (the hostname set in Imager, or by an earlier onboard),
+# unless NAME= is given: then the Pi is renamed to NAME at the end.
+- name: Find the rig name
+  hosts: onboard_probe
   gather_facts: false
   vars:
     onboard_pattern: "{{ onboard_name_pattern | default('^npec-rig-[0-9]{2}$') }}"
+    # Next number not used in your inventory/local.yml, as a suggestion for a new Pi.
+    onboard_next_free: >-
+      {{ 'npec-rig-%02d' | format(((groups['all'] | select('match', onboard_pattern)
+                                    | map('regex_replace', '^.*-', '') | map('int') | list) + [0]) | max + 1) }}
   tasks:
-    - name: Check NAME and IP were given
-      ansible.builtin.assert:
-        that:
-          - rig_name | default('') | length > 0
-          - rig_ip | default('') | length > 0
-        fail_msg: "Usage: make onboard NAME=npec-rig-01 IP=10.248.49.102"
-        quiet: true
+    - name: Read the Pi's hostname
+      ansible.builtin.command: hostname
+      register: onboard_hostname
+      changed_when: false
+      check_mode: false
+
+    - name: Choose the name
+      ansible.builtin.set_fact:
+        onboard_name: "{{ rig_name | default('', true) or onboard_hostname.stdout | trim }}"
 
     - name: Check the name looks like npec-rig-NN
       ansible.builtin.assert:
-        that: rig_name is match(onboard_pattern)
+        that: onboard_name is match(onboard_pattern)
         fail_msg: >-
-          "{{ rig_name }}" is not a rig name: use npec-rig- and two digits, e.g. npec-rig-07.
+          {{ ('"' ~ rig_name ~ '" is not a rig name: use npec-rig- and two digits.')
+             if rig_name | default('', true)
+             else ('This Pi is called "' ~ onboard_name ~ '", not npec-rig-NN, so it has no rig name yet.') }}
+          The next free name in your inventory/local.yml is {{ onboard_next_free }}:
+          make onboard NAME={{ onboard_next_free }} IP={{ rig_ip }}   (and write the name on the case)
         quiet: true
 
-    - name: Remember the new rig for this run
+    - name: Say where the name came from
+      ansible.builtin.debug:
+        msg: >-
+          {{ ('Name from the Pi: ' ~ onboard_name)
+             if not rig_name | default('', true)
+             else ('Name from NAME=: ' ~ onboard_name
+                   ~ ((', renaming the Pi from ' ~ onboard_hostname.stdout | trim)
+                      if onboard_hostname.stdout | trim != onboard_name else '')) }}
+
+    - name: Remember the rig under its name for the rest of this run
       ansible.builtin.add_host:
-        name: "{{ rig_name }}"
+        name: "{{ onboard_name }}"
         ansible_host: "{{ rig_ip }}"
         groups: onboard
+        ansible_ssh_extra_args: "-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o IdentitiesOnly=yes"
         onboard_old_entry: >-
-          {{ {'ansible_host': hostvars[rig_name].ansible_host | default(None),
-              'rig_serial': hostvars[rig_name].rig_serial | default(None)}
-             if rig_name in groups['all'] else None }}
+          {{ {'ansible_host': hostvars[onboard_name].ansible_host | default(None),
+              'rig_serial': hostvars[onboard_name].rig_serial | default(None)}
+             if onboard_name in groups['all'] else None }}
       changed_when: false
 
-- name: Install the fleet key and sudo rule (password login)
-  hosts: onboard
-  become: true
-  gather_facts: false
-  roles:
-    - control_keys
-    - ssh_access
-
-- name: Prove key login works and check the Pi is not in the fleet already
+- name: Check key login and sudo, and that the Pi is not in the fleet already
   hosts: onboard
   gather_facts: false
-  vars:
-    ansible_ssh_private_key_file: "{{ npec_fleet_key }}"
-    ansible_ssh_extra_args: "-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o IdentitiesOnly=yes"
   tasks:
-    - name: Drop the password connection
-      ansible.builtin.meta: reset_connection
-
-    - name: Log in with the key only
+    - name: Log in with your key
       ansible.builtin.ping:
 
     - name: Check sudo works without a password
       ansible.builtin.command: sudo -n true
+      register: onboard_sudo
       changed_when: false
+      failed_when: false
+
+    - name: Stop if sudo asks for a password
+      ansible.builtin.assert:
+        that: onboard_sudo.rc == 0
+        fail_msg: >-
+          sudo on {{ ansible_host }} asks for a password. make onboard sets this up before this
+          playbook runs (scripts/first-contact.sh): run make onboard again, in a terminal window.
+        quiet: true
 
     - name: Read the Pi's serial number and MAC addresses
       ansible.builtin.import_tasks: ../roles/health/tasks/read_identity.yml
@@ -87,7 +128,7 @@
         that: onboard_same_serial | length == 0
         fail_msg: >-
           This Pi (serial {{ rig_serial_seen }}) is already in the fleet as {{ onboard_same_serial | join(', ') }}.
-          To give it a new name, first remove that line from inventory/hosts.yml.
+          To give it a new name, first remove that line from inventory/local.yml.
         quiet: true
 
     - name: Check the name does not belong to a different Pi
@@ -98,7 +139,7 @@
         fail_msg: >-
           {{ inventory_hostname }} is already a different Pi (serial {{ onboard_old_entry.rig_serial | default('?') }},
           this one is {{ rig_serial_seen }}). Pick another NAME, or if the old Pi is gone for good,
-          remove its line from inventory/hosts.yml first.
+          remove its line from inventory/local.yml first.
         quiet: true
 
     - name: Warn if another rig was listed at this address
@@ -113,9 +154,55 @@
           has probably changed (DHCP); make health will show it as FAIL until you fix its line.
       when: onboard_same_ip | length > 0
 
-    - name: Add the rig to inventory/hosts.yml
+- name: Install the sudo rule and turn on password login for people
+  hosts: onboard
+  become: true
+  gather_facts: false
+  roles:
+    - ssh_access
+  post_tasks:
+    - name: Apply the new SSH settings now
+      ansible.builtin.meta: flush_handlers
+
+    # A card imaged with public-key authentication starts with password SSH off
+    # (50-cloud-init.conf). Our 10-npec.conf is read first, so it must win.
+    - name: Read the settings sshd is really using
+      ansible.builtin.command: sshd -T
+      register: onboard_sshd
+      changed_when: false
+      when: ssh_access_config is changed
+
+    - name: Check password login is on
+      ansible.builtin.assert:
+        that: "'passwordauthentication yes' in onboard_sshd.stdout_lines"
+        fail_msg: "sshd still refuses passwords. Look for other files in /etc/ssh/sshd_config.d/."
+        quiet: true
+      when: ssh_access_config is changed
+
+- name: Add the rig to the inventory
+  hosts: onboard
+  gather_facts: false
+  tasks:
+    - name: Start inventory/local.yml (your own list of rigs) if this computer has none yet
+      ansible.builtin.copy:
+        dest: "{{ npec_local_inventory }}"
+        force: false
+        mode: "0644"
+        content: |
+          ---
+          # YOUR rigs: make onboard writes one line per rig here. This file stays on this computer
+          # (it is in .gitignore), so git pull never touches it. If it is lost,
+          # make onboard IP=<ip> for each rig writes it again.
+          all:
+            children:
+              rigs:
+                hosts:
+      delegate_to: localhost
+      become: false
+
+    - name: Add the rig to inventory/local.yml
       ansible.builtin.lineinfile:
-        path: "{{ ansible_inventory_sources | first }}"   # inventory/hosts.yml (ansible.cfg)
+        path: "{{ npec_local_inventory }}"
         regexp: '^\s+{{ inventory_hostname }}:'
         line: >-
           {{ '        ' ~ inventory_hostname }}: {ansible_host: {{ ansible_host }},
@@ -144,5 +231,4 @@
           - "Optional, for a fixed address (DHCP reservation) if your network admin can make one, on {{ rig_iface_seen }}:
             {{ inventory_hostname }}  {{ rig_iface_seen }} MAC {{ rig_eth_mac_seen if rig_iface_seen == 'eth0' else rig_wlan_mac_seen }}
             -> {{ ansible_host }}"
-          - "1. Share the inventory: git add inventory/hosts.yml && git commit -m 'Add {{ inventory_hostname }}' && git push"
-          - "2. Deploy the app: make deploy HOST={{ inventory_hostname }}"
+          - "Next: deploy the app: make deploy HOST={{ inventory_hostname }}"

@@ -40,6 +40,8 @@
     health_warn: >-
       {{ health_warn
          + (['camera is restarting'] if health_state == 'restarting' else [])
+         + (['no camera found: turn the Pi off, check the camera cable (cam0), turn it on, then make health HOST='
+             ~ inventory_hostname ~ '. Cable: ' ~ npec_camera_install_doc] if health_state == 'no_camera' else [])
          + (['photos flagged: ' ~ (health_cam.photos_flagged_reason | default('?'))]
             if health_cam.photos_flagged | default(false) | bool else [])
          + (['camera restarted ' ~ health_cam.restarts_24h ~ 'x in 24 h']

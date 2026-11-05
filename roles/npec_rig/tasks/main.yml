@@ -1,51 +1,4 @@
 ---
-- name: Deploy key
-  when: npec_rig_use_deploy_key
-  become: true
-  become_user: "{{ rig_user }}"
-  block:
-    - name: Check the deploy key is in the vault
-      ansible.builtin.assert:
-        that: npec_rig_deploy_key | length > 0
-        fail_msg: >-
-          No deploy key found. Create the vault first: make vault-create
-          (docs/05-deploy-key-and-vault.md). If the app repo is public, set
-          npec_rig_use_deploy_key: false and an https:// npec_rig_repo_url instead.
-        quiet: true
-
-    - name: Make ~/.ssh for {{ rig_user }}
-      ansible.builtin.file:
-        path: "{{ npec_rig_home }}/.ssh"
-        state: directory
-        mode: "0700"
-
-    - name: Install the deploy key
-      ansible.builtin.copy:
-        dest: "{{ npec_rig_home }}/.ssh/npec_deploy_key"
-        content: "{{ npec_rig_deploy_key | trim }}\n"
-        mode: "0600"
-      no_log: true
-
-    - name: Add the github-npec-rig SSH alias that uses the deploy key
-      ansible.builtin.blockinfile:
-        path: "{{ npec_rig_home }}/.ssh/config"
-        create: true
-        mode: "0600"
-        marker: "# {mark} npec deploy key (managed by ansible-npec)"
-        block: |
-          Host {{ npec_rig_ssh_alias }}
-              HostName github.com
-              HostKeyAlias github.com
-              User git
-              IdentityFile ~/.ssh/npec_deploy_key
-              IdentitiesOnly yes
-
-    - name: Trust GitHub's SSH host key
-      ansible.builtin.known_hosts:
-        path: "{{ npec_rig_home }}/.ssh/known_hosts"
-        name: github.com
-        key: "{{ npec_rig_github_hostkey }}"
-
 - name: Install uv for {{ rig_user }}
   ansible.builtin.shell:
     cmd: set -o pipefail && curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -58,7 +11,7 @@
 # update-app.yml sets it true to move to npec_rig_version.
 - name: Get the app code ({{ npec_rig_version }})
   ansible.builtin.git:
-    repo: "{{ npec_rig_clone_url }}"
+    repo: "{{ npec_rig_repo_url }}"
     dest: "{{ npec_rig_dir }}"
     version: "{{ npec_rig_version }}"
     update: "{{ npec_rig_git_update | default(false) }}"
