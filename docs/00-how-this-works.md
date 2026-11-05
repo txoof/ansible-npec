@@ -55,29 +55,24 @@ SSH is how your computer logs in to a rig. You can log in with a password or wit
 - the **private key** stays on your computer and works like the physical key to a door;
 - the **public key** goes onto the rig and works like the lock that only that key opens.
 
-This repo uses two different keys:
+This repo uses one key, your **operator key**:
 
 | key | lives where | what it does |
 |---|---|---|
-| **Fleet key** `~/.ssh/npec_fleet_ed25519` | your computer (private), every rig (public) | lets Ansible (and you) log in to the rigs. `make onboard` creates it the first time. |
-| **Deploy key** `npec_deploy_key` | the vault (private), GitHub (public) | lets each rig *read* the private app repo. It cannot change anything there. See [05](./05-deploy-key-and-vault.md). |
+| **Operator key** `~/.ssh/npec_ed25519` | your computer (private), each rig you onboarded (public) | lets Ansible log in to the rigs. `make setup` creates it; `make onboard` or `make add-key` puts it on a rig, using the rig password once. |
 
-The fleet key has **no passphrase**, so playbooks run without asking you for anything. That also means anyone who copies the file can log in to every rig. So:
+You never handle it yourself, and it is never in the repo. The app code is public, so the rigs download it from GitHub without any key.
 
-- never email it, commit it, or put it on a shared drive;
-- **do** keep a backup copy (a USB stick in a drawer, or your team's password manager). If you lose it after [`make harden-ssh`](./04-onboard-a-new-pi.md#later-not-now-switch-off-password-login), the only way back in is to re-image the SD cards.
+The key has **no passphrase**, so playbooks run without asking you for anything. That also means anyone who copies the file can log in to your rigs. Never email it, commit it, or put it on a shared drive.
 
-## The vault
-
-The deploy key is a secret, but the rigs need it. Ansible keeps secrets in a **vault**: an encrypted file, [`inventory/group_vars/all/vault.yml`](../inventory/group_vars/all/), that can only be read with the vault password. The password sits in a file called `.vault_pass` on your computer, which git ignores. `make` uses it automatically. See [05-deploy-key-and-vault.md](./05-deploy-key-and-vault.md).
+Lost it, or new computer? Run `make setup` (makes a new key), then `make add-key IP=...` for each rig (asks the rig password once). That works as long as password login is on, which is the normal setup. Only after [`make harden-ssh`](./04-onboard-a-new-pi.md#later-not-now-switch-off-password-login) does a lost key mean re-imaging the SD card.
 
 ## The order of things
 
 1. Set up your computer: [Mac](./01-control-node-mac.md) or [Windows](./02-control-node-windows.md).
 2. [Flash an SD card](./03-flash-sd-card.md).
-3. [Onboard the Pi](./04-onboard-a-new-pi.md): add it to the fleet list, set up key login, give it its name.
-4. [Create the deploy key and vault](./05-deploy-key-and-vault.md) (once for the whole fleet).
-5. [Deploy the app](./06-deploy-the-app.md).
-6. [Check health](./07-health-checks.md) and [update](./08-updates.md) from then on.
+3. [Onboard the Pi](./04-onboard-a-new-pi.md): add it to your list of rigs, set up key login, check its name.
+4. [Deploy the app](./06-deploy-the-app.md).
+5. [Check health](./07-health-checks.md) and [update](./08-updates.md) from then on.
 
 Keep the [cheatsheet](./cheatsheet.md) open once you know the ropes.

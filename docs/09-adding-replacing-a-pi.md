@@ -46,7 +46,8 @@ A freshly flashed card gives the Pi a new SSH *host key* (its ID card). Your com
 
    ```sh
    ssh-keygen -R 10.248.49.102
-   ansible-playbook playbooks/onboard.yml -e rig_name=npec-rig-04 -e rig_ip=10.248.49.102 -k -K
+   scripts/first-contact.sh 10.248.49.102 pi ~/.ssh/npec_ed25519
+   ansible-playbook playbooks/onboard.yml -e rig_name=npec-rig-04 -e rig_ip=10.248.49.102
    ansible-playbook playbooks/site.yml --limit npec-rig-04
    ```
    </details>

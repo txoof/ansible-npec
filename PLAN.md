@@ -1,5 +1,7 @@
 # Plan: `npec-rig-ansible`, a fleet deployment repo for NPEC camera rigs
 
+> **History.** This is the original plan. Parts are superseded: there is no fleet key, deploy key, vault, sshpass or bootstrap any more (per-operator keys via `scripts/first-contact.sh`, public app repo over HTTPS), and the rig list is `inventory/local.yml` on each operator's computer. The docs in `docs/` describe how it works now.
+
 ## Context
 The NPEC camera rig app (`/home/pi/npec_camera_rig`, private repo `txoof/npec-camera-rig`) runs on one hand-configured Pi 5 (`ac-testing`). PLAN.md expects about 15 rigs. We need a git repo, built in `/home/pi/ansible` and later pushed to a new private GitHub repo, that lets a **novice** on a **Mac or Windows (WSL2)** machine do four things:
 1. Flash Pi 5 SD cards with Raspberry Pi Imager.

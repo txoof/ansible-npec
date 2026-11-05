@@ -20,7 +20,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Update the OS (3 at a time) | `make update-os` |
 | ... one at a time | `make update-os BATCH=1` |
 | Clean reboot | `make reboot HOST=npec-rig-04` |
-| Create / edit the vault | `make vault-create` / `make vault-edit` |
+| Reach a rig from a new computer | `make add-key IP=<its IP>` (asks the rig password once) |
 | After re-imaging a Pi | `make forget-host HOST=npec-rig-04` |
 | Check the repo for mistakes | `make lint` |
 | More output | add `ARGS=-v` |

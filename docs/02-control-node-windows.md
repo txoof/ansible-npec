@@ -17,14 +17,13 @@ From now on, type every command in this guide in the **Ubuntu** window, not in P
 ## 2. Install the tools
 
 ```sh
-sudo apt update && sudo apt install -y pipx sshpass git make
+sudo apt update && sudo apt install -y pipx git make
 pipx ensurepath
 ```
 
 Close the Ubuntu window and open it again so `pipx ensurepath` takes effect.
 
-- **pipx** installs Python programs (like Ansible) in their own little box.
-- **sshpass** lets Ansible type the SSH password during the very first login to a new Pi (`make onboard`).
+**pipx** installs Python programs (like Ansible) in their own little box.
 
 ## 3. Install Ansible
 
@@ -77,7 +76,7 @@ make setup
 
 ```sh
 ansible-galaxy collection install -r requirements.yml
-command -v sshpass
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/npec_ed25519    # only if the file does not exist yet
 ```
 </details>
 

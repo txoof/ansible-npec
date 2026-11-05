@@ -7,7 +7,7 @@
 | `base` | Waits for first-boot setup to finish, installs the apt packages, sets hostname, timezone (`Europe/Amsterdam`) and locale (`en_GB.UTF-8`), makes sure automatic upgrades are off, caps the system log at 200 MB. |
 | `camera` | Sets `camera_auto_detect=0` and adds `dtoverlay=arducam-64mp,cam0` to `/boot/firmware/config.txt`; adds `pi` to the `video` and `i2c` groups. **Arducam 64MP Hawkeye only** (`npec_camera_arducam64: true`): installs Arducam's own `libcamera0.7` and `libcamera-ipa` and holds them (see below). |
 | `hailo` | Looks for a Hailo board with `lspci`. If there is one, installs `dkms` and the package for that board: `hailo-all` (Hailo-8, Hailo-8L) or `hailo-h10-all` (Hailo-10H). A rig without a board skips this. Nothing to set per rig. |
-| `app` | Installs the deploy key, clones the app to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
+| `app` | Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
 
 The camera must be fitted first: [Camera and Pi Installation](https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation) in the npec-camera-rig hardware docs.
 
@@ -19,7 +19,7 @@ Raspberry Pi's `libcamera-ipa` has no tuning file for this sensor, so the camera
 - **Newer Arducam build:** set `npec_arducam64_version` and both checksums (`sha256sum` of each `.deb`), then `make deploy`.
 - **`make update-os` reports held packages or a libcamera conflict:** a Raspberry Pi package now needs a newer libcamera than the held one. Move to Arducam's newer build as above.
 
-Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.md)) and the vault with the deploy key ([05](./05-deploy-key-and-vault.md)).
+Before the first deploy you need an onboarded rig ([04](./04-onboard-a-new-pi.md)).
 
 ## Steps
 
@@ -50,7 +50,6 @@ Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.m
 ```sh
 ansible-playbook playbooks/site.yml --limit npec-rig-01 --check --diff
 ansible-playbook playbooks/site.yml --limit npec-rig-01
-# add --vault-password-file .vault_pass (or --ask-vault-pass) once the vault exists
 ```
 </details>
 

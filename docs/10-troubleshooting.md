@@ -5,9 +5,6 @@ Add `ARGS=-v` (or `-vvv`) to any `make` command to see more detail.
 ## "REMOTE HOST IDENTIFICATION HAS CHANGED" / host key verification failed
 The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then onboard again with the same name. See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
 
-## "to use the 'ssh' connection type with passwords ... you must install the sshpass program"
-`make onboard` (and `make bootstrap`) need `sshpass`. Mac: `brew install sshpass`. WSL: `sudo apt install sshpass`. See [01](./01-control-node-mac.md) / [02](./02-control-node-windows.md).
-
 ## UNREACHABLE / "Could not resolve hostname npec-rig-01.local"
 - Is the Pi on, with the green light flickering? First boot takes a few minutes.
 - `ping npec-rig-01.local`. If that fails, `.local` names do not work on this network (normal on WSL2 and on some office networks). Find the IP (router's device list) and set `ansible_host: 192.168.x.y` in `inventory/local.yml`.
@@ -15,20 +12,13 @@ The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-
 
 ## "Permission denied (publickey,password)"
 - During `onboard`: wrong password. It is the one you typed in Imager for user `pi`.
-- After onboarding: is `~/.ssh/npec_fleet_ed25519` still on this computer? If you use a different computer, copy that key (and `.pub`) from the computer that made it, with permissions `600`. If the key is lost and `harden-ssh` was run, the only way back is re-imaging.
+- After onboarding, from a computer that never met this rig, or after losing `~/.ssh/npec_ed25519`: run `make setup`, then `make add-key IP=<its IP>` (asks the rig password once). If `harden-ssh` was run on that rig, the password no longer works over SSH and only re-imaging gets you back in.
 
 ## "Could not get lock /var/lib/dpkg/lock-frontend" / dpkg lock
 Something else is using apt, usually first-boot setup or the daily apt timer on a fresh Pi. Wait 5 minutes and run the same command again. Deploy already waits for first-boot setup (`cloud-init status --wait`).
 
-## "Attempting to decrypt but no vault secrets found" / "Decryption failed"
-- No password given: create `.vault_pass` in the repo folder ([05](./05-deploy-key-and-vault.md)); `make` uses it automatically. Without `make`, add `--vault-password-file .vault_pass`.
-- Wrong password: the `.vault_pass` is not the one the vault was made with. Get the right one from the team password manager.
-
-## "No deploy key found. Create the vault first"
-Do [05](./05-deploy-key-and-vault.md), or, if the app repo is public now, see "If the repo becomes public" there.
-
-## git: "Permission denied (publickey)" or "Repository not found" while cloning the app
-The deploy key in the vault does not match the one on GitHub (txoof/npec-camera-rig -> Settings -> Deploy keys), or it was deleted there. Make a new one and update the vault (`make vault-edit`), then `make deploy`.
+## git: "Repository not found" or no network while cloning the app
+The rigs download the app from <https://github.com/txoof/npec-camera-rig> over HTTPS. On the rig, check `curl -sI https://github.com | head -1` answers. If the repo was made private again, deploy cannot clone it: it must be public.
 
 ## Camera not detected / health says `camera_state: failed_to_reopen`
 1. Was the rig rebooted after the first deploy? The camera overlay needs a reboot: `make reboot HOST=...`.
