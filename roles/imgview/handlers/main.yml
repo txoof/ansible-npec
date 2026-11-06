@@ -1,0 +1,6 @@
+---
+- name: Restart the scratch viewer
+  ansible.builtin.systemd_service:
+    name: imgview
+    state: restarted
+    daemon_reload: true

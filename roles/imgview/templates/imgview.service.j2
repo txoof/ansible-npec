@@ -1,0 +1,13 @@
+[Unit]
+Description=Scratch viewer: {{ npec_imgview_root }} on port {{ npec_imgview_port }} (roles/imgview)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ npec_imgview_user }}
+ExecStart=/usr/bin/python3 {{ npec_imgview_dir }}/imgview.py {{ npec_imgview_root }} --port {{ npec_imgview_port }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
