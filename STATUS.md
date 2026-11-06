@@ -76,6 +76,13 @@ Not built: `make snapshot` (save a JPEG to the control node).
    3. Run `make onboard NAME=npec-rig-01 IP=<IP>`. It's the same serial, so the inventory line should not change (except the IP).
    4. Run `deploy-check`, `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
 
+## Scratch viewer (2026-11-06)
+
+`make imgview` (roles/imgview, [docs/12](docs/12-scratch-viewer.md)) runs the one scratch viewer on
+`testpi-02` as `imgview.service`: `http://testpi-02:8001/`, root `/home/pi/scratch`, a folder per
+task. It replaces the hand-started viewers on 8001 (root `~/scratch/sam297`, whose links now start
+`/sam297/`) and 8002 (root `~/development-snapshots/343`). Approved by the user, 2026-11-06.
+
 ## NFS shares (2026-10-29)
 
 `make nfs` (roles/nfs, [docs/11](docs/11-nfs-shares.md)) exports `/home/pi` to the Mac's Tailscale address `100.87.112.37` only, following the rules in `txoof/ansible`.

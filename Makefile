@@ -58,7 +58,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 
 .DEFAULT_GOAL := help
 .PHONY: help check-ansible setup onboard ping bootstrap harden-ssh deploy deploy-check health health-api \
-	health-system update-os update-app reboot poweroff nfs nfs-remove vault-create vault-edit forget-host lint
+	health-system update-os update-app reboot poweroff nfs nfs-remove imgview vault-create vault-edit forget-host lint
 
 help: ## Show this list
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
@@ -132,6 +132,9 @@ nfs: check-ansible ## Share the rig's home with the Mac over NFS; prints the Mac
 nfs-remove: check-ansible ## Remove the NFS share from the rig
 	$(NEED_TARGET)
 	$(PLAY) playbooks/nfs.yml -e npec_nfs_state=absent
+
+imgview: check-ansible ## The one scratch viewer on the controller (testpi-02:8001, ~/scratch); never on a rig
+	$(ANSIBLE_PLAYBOOK) -i 'testpi-02,' -c local playbooks/imgview.yml $(ARGS)
 
 vault-create: check-ansible ## Create the encrypted vault that holds the GitHub deploy key
 	@[ ! -e $(VAULT_FILE) ] || { echo "$(VAULT_FILE) exists already: use make vault-edit"; exit 1; }

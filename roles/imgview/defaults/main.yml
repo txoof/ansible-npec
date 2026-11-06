@@ -1,0 +1,7 @@
+---
+# The one scratch viewer on the controller (docs/12-scratch-viewer.md): every agent's pictures for
+# the user go in a folder of npec_imgview_root, linked as http://testpi-02:<port>/<folder>/<file>.
+npec_imgview_user: pi
+npec_imgview_root: /home/pi/scratch
+npec_imgview_port: 8001
+npec_imgview_dir: /usr/local/lib/imgview
