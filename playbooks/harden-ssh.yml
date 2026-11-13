@@ -1,8 +1,9 @@
 ---
-# Opt-in: switch off password SSH so only the fleet key gets in.
+# Opt-in: switch off password SSH so only keys already on the rig get in.
 #   make harden-ssh HOST=npec-rig-01
 # This playbook itself logs in with the key, so if it gets past "Gathering Facts" key login works.
-# Keep ~/.ssh/npec_fleet_ed25519 backed up: after this, a lost key means re-imaging the SD card.
+# After this, make add-key no longer works on that rig (it needs the password), and a rig whose
+# keys are all lost must be re-imaged.
 - name: Target
   ansible.builtin.import_playbook: _target.yml
 

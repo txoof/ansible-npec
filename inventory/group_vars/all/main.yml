@@ -1,14 +1,17 @@
 ---
 # Every setting the playbooks use, in one place. Each applies to all rigs.
-# To change one rig only, create inventory/host_vars/<rig-name>.yml with the same key.
+# To change one rig only, put the same key in inventory/host_vars/<rig-name>.yml (local, not in git).
 
 # --- Who and how Ansible connects ----------------------------------------------------------
 # The user you created in Raspberry Pi Imager. The app runs as this user too.
 rig_user: pi
 ansible_user: "{{ rig_user }}"
-# The SSH key this computer (the control node) uses to log in to every rig.
-# make bootstrap creates it the first time. Keep the default unless you know why not.
-npec_fleet_key: "~/.ssh/npec_fleet_ed25519"
+# Your own SSH key on this computer (the control node). make setup creates it; make onboard or
+# make add-key puts it on a rig (asks the rig password once). Keys are never stored in this repo.
+# Must match private_key_file in ansible.cfg.
+npec_operator_key: "~/.ssh/npec_ed25519"
+# Your own list of rigs, written by make onboard. Never in git (.gitignore).
+npec_local_inventory: "{{ playbook_dir }}/../inventory/local.yml"
 
 # --- Base system ---------------------------------------------------------------------------
 npec_timezone: Europe/Amsterdam
@@ -23,6 +26,7 @@ npec_apt_packages:
   - fonts-dejavu-core
   - git
   - i2c-tools
+  - pciutils          # lspci: Hailo detection
   - v4l-utils
   - htop
   - tmux
@@ -32,6 +36,9 @@ npec_apt_packages:
 # --- Camera --------------------------------------------------------------------------------
 # Written to /boot/firmware/config.txt under [all]. camera_auto_detect is switched off.
 npec_camera_overlay: "arducam-64mp,cam0"
+# How to fit the camera and its cable. Shown by make health when no camera is found.
+npec_camera_install_doc: "https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation"
+
 # The sensor's kernel driver name, which health looks for to count cameras
 # ("arducam-64mp" -> "arducam_64mp"). Set it by hand if the overlay is named differently.
 npec_camera_sensor: "{{ npec_camera_overlay.split(',')[0] | replace('-', '_') }}"
@@ -73,22 +80,20 @@ npec_apt_pins:
   raspi-firmware: "1:1.20260915-1"
 
 # --- Hailo AI accelerator ------------------------------------------------------------------
-npec_hailo_enabled: true
-# hailo-all is for Hailo-8 / Hailo-8L (AI Kit, AI HAT+).
-# Use hailo-h10-all for the Hailo-10H (AI HAT+ 2).
-npec_hailo_package: hailo-all
+# Detected per rig with lspci (roles/hailo/tasks/detect.yml): a rig with a Hailo board gets the
+# package for that board, a rig without one gets nothing. Set false to skip Hailo even with a board.
+npec_hailo_enabled: auto
+# Hailo PCI device ID (lspci -n -d 1e60:) -> apt package. The two packages conflict.
+npec_hailo_packages:
+  "2864": hailo-all        # Hailo-8 / Hailo-8L (AI Kit, AI HAT+)
+  "45c4": hailo-h10-all    # Hailo-10H (AI HAT+ 2)
 # Force the Pi 5 PCIe slot to Gen 3. Only the old AI Kit (M.2 HAT+ with Hailo-8L) needs this;
 # the AI HAT+ and AI HAT+ 2 set it themselves. ac-testing (AI HAT+, Hailo-8) runs without it.
 npec_hailo_pcie_gen3: false
 
 # --- The rig app ---------------------------------------------------------------------------
-# SSH URL of the app repo. While the repo is private it is cloned with a read-only deploy key
-# (docs/05-deploy-key-and-vault.md). If the repo becomes public, use the HTTPS URL
-# https://github.com/txoof/npec-camera-rig.git and set npec_rig_use_deploy_key: false.
-npec_rig_repo_url: "git@github.com:txoof/npec-camera-rig.git"
-npec_rig_use_deploy_key: true
-# The private deploy key comes from the encrypted vault (inventory/group_vars/all/vault.yml).
-npec_rig_deploy_key: "{{ vault_npec_deploy_key | default('') }}"
+# The app repo is public, so the rigs clone it over HTTPS without any key.
+npec_rig_repo_url: "https://github.com/txoof/npec-camera-rig.git"
 # Branch, tag or commit to run. To roll back, set a tag or commit here and run make update-app.
 # Pinned 2026-10-28 to the merge of app #321 (red leaf on the development rig), tested on
 # npec-rig-01 as its branch. Back to "main" (or a newer commit) when you want updates again,
@@ -129,7 +134,7 @@ npec_allow_reboot: true
 
 # --- Health check thresholds ---------------------------------------------------------------
 npec_health_disk_warn_percent: 85   # WARN when / or the data dir is fuller than this
-npec_health_temp_warn_c: 75         # WARN when the CPU is hotter than this (°C)
+npec_health_temp_warn_c: 75         # WARN when the CPU is hotter than this (degrees C)
 npec_health_restarts_warn: 3        # WARN when the camera restarted this often in 24 h
 # Also test the API from this computer over the network (needs the rig reachable on port 8000).
 npec_health_from_control_node: false

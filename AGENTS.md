@@ -28,13 +28,13 @@ A change reaches `ac-testing` only after it has passed on development **and** th
 1. Write down the change for the user: the exact commands or edits, the evidence from development (health output, snapshot check), and what could go wrong on `ac-testing`.
 2. Wait for the user's approval of that change. Approval of one change covers only that change.
 3. Apply exactly the steps that were tested, by hand. Ansible's only job on `ac-testing` is read-only health:
-   `ansible-playbook --vault-password-file .vault_pass -i inventory -i 'ac-testing,' -e target_hosts=ac-testing playbooks/health.yml`
+   `ansible-playbook -i inventory -i 'ac-testing,' -e target_hosts=ac-testing playbooks/health.yml`
    (`site.yml`, `onboard`/`bootstrap`, `update-*`, `reboot` and `poweroff` stay off `ac-testing`. Its app runs as a plain `python3` process, not `npec-rig.service`, so health always FAILs with "service inactive" and "not onboarded"; look for new FAILs only.)
 4. Check it afterwards: health, and a live snapshot.
 
 ### On the controller
 
 `testpi-02` runs Ansible for the fleet and runs no rig app. A change to it (a package, a service, a share) needs the user's approval of that change, like production. `site.yml`, `onboard`/`bootstrap`, `update-*`, `reboot` and `poweroff` never run against it. An approved playbook runs on it with a local connection:
-`ansible-playbook --vault-password-file .vault_pass -i inventory -i 'testpi-02,' -c local -e target_hosts=testpi-02 playbooks/<playbook>.yml`
+`ansible-playbook -i inventory -i 'testpi-02,' -c local -e target_hosts=testpi-02 playbooks/<playbook>.yml`
 
 `STATUS.md` holds the current state of both rigs, the controller and the open work.

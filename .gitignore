@@ -1,12 +1,10 @@
-# Vault password: never commit it.
-.vault_pass
-.vault_pass.txt
-*.vault_pass
-# The real vault holds the deploy key. Commit it ONLY if it is encrypted (make vault-create does that).
-# Uncomment the next line if you would rather never commit it at all:
-# inventory/group_vars/all/vault.yml
 *.retry
 collections/
 .ansible/
 __pycache__/
 .venv/
+# Your own list of rigs, written by make onboard. Stays on this computer.
+inventory/local.yml
+# Per-rig settings, kept on your computer like local.yml. testpi-02 (the controller) stays in git.
+inventory/host_vars/*
+!inventory/host_vars/testpi-02.yml

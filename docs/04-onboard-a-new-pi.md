@@ -1,36 +1,38 @@
-# 04 · Onboard a new Pi
+# 04. Onboard a new Pi
 
 Onboarding brings a freshly flashed Pi into the fleet with **one command**. You need two things: the name you want it to have, and its IP address ([how to find it](./03-flash-sd-card.md#finding-the-pis-ip-address)).
 
-Before you start: the Pi has booted for at least 3–5 minutes ([03](./03-flash-sd-card.md#9-first-boot)), and you are in the `~/ansible-npec` folder.
+Before you start: the Pi has booted for at least 3-5 minutes ([03](./03-flash-sd-card.md#9-first-boot)), and you are in the `~/ansible-npec` folder.
 
 ## 1. Pick a name
 
-Rig names are `npec-rig-` plus two digits: `npec-rig-01`, `npec-rig-02`, … Look in [`inventory/hosts.yml`](../inventory/hosts.yml) for the next free number. It does not matter what you typed as hostname in Imager: onboarding renames the Pi.
+Rig names are `npec-rig-` plus two digits: `npec-rig-01`, `npec-rig-02`, and so on. You gave the Pi its name in Imager (hostname, [03](./03-flash-sd-card.md#3-hostname)), and onboard reads it from the Pi. For a new Pi, take the next number not used yet. If the name is missing or wrong, onboard stops and suggests the next free one from your `inventory/local.yml`.
 
 **Write the name on the rig's case** (label or marker) so everyone can match the box to the name.
 
 ## 2. Run onboard
 
-```sh
-make onboard NAME=npec-rig-01 IP=10.248.49.102
-```
-
-<details><summary>Without make</summary>
+Run it in a terminal window (it may ask for a password, and only a terminal can take one):
 
 ```sh
-ansible-playbook playbooks/onboard.yml -e rig_name=npec-rig-01 -e rig_ip=10.248.49.102 -k -K
+make onboard IP=10.248.49.102
 ```
-</details>
 
-It asks two questions:
+The name comes from the Pi. To set or change it, add `NAME=`: `make onboard NAME=npec-rig-01 IP=10.248.49.102` renames the Pi to `npec-rig-01`.
 
-| prompt | type |
+- The first time on this computer, it creates your **operator key** (`~/.ssh/npec_ed25519`). It stays on this computer and is never put in the repo. Nothing for you to do.
+- The first time your computer meets this Pi, it says `Type the rig password` once. That installs your key; it never asks again for this Pi.
+- Everything after that uses the key.
+
+If it cannot log in, it stops before changing anything and prints the cause and the fix:
+
+| It says | Fix |
 |---|---|
-| `SSH password:` | the password you set for `pi` in Imager |
-| `BECOME password[defaults to SSH password]:` | just press **Enter** |
-
-If a vault exists but there is no `.vault_pass` file, it also asks for the vault password ([05](./05-deploy-key-and-vault.md)).
+| `The Pi refused the password` | Retry and type it carefully. If it keeps failing, the Imager user name is not `pi`: re-image |
+| `this computer knew a different Pi (or an older SD card)` | `make forget-host IP=<IP>`, then onboard again |
+| `nothing answers at <IP>` | Check the IP and the network; wait 5 minutes after first power-on |
+| `the Pi accepts only keys, and not yours` | Re-image with password authentication ([03, step 6](./03-flash-sd-card.md#6-remote-access)) |
+| `there is no terminal to type it in` | Run the command in a terminal window yourself |
 
 At the end you see:
 
@@ -39,14 +41,13 @@ TASK [Next steps]
 ok: [npec-rig-01] =>
     msg:
     - npec-rig-01 (serial ae12ae4d29a8cc51) is in the fleet. Key login and password login both work.
-    - 'For IT, to give it a fixed address (DHCP reservation) on wlan0: npec-rig-01  wlan0 MAC 88:a2:9e:09:6b:82 -> 10.248.49.102'
-    - '1. Share the inventory: git add inventory/hosts.yml && git commit -m ''Add npec-rig-01'' && git push'
-    - '2. Deploy the app: make deploy HOST=npec-rig-01'
+    - 'Optional, for a fixed address (DHCP reservation) ...: npec-rig-01  wlan0 MAC 88:a2:9e:09:6b:82 -> 10.248.49.102'
+    - 'Next: deploy the app: make deploy HOST=npec-rig-01'
 ```
 
-## 3. Share the inventory
+## 3. Your list of rigs
 
-Run the `git add … && git commit … && git push` line it printed, so the rest of the team has the new rig.
+Onboard wrote the rig into `inventory/local.yml`, your own list of rigs. It stays on this computer: it is never in git, so there is nothing to commit, and `git pull` never touches it. Each operator has their own list. If it is lost, run `make onboard NAME=... IP=...` again for each rig.
 
 **Optional, if you can: a fixed address.** Rigs get their IP from the network (DHCP). Leases usually last a long time, but an IP can change, for example after a rig has been off for a while. If it does, `make health` shows the rig as `UNREACHABLE` or `WRONG PI`, and you fix it by running onboard again with the new IP ([how](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). A DHCP reservation from whoever runs the network stops IPs changing at all. The "For IT" line has exactly what they need. Keep a list of those lines for later.
 
@@ -54,19 +55,18 @@ Then deploy the app: [06](./06-deploy-the-app.md).
 
 ## What onboarding does
 
+Before it changes anything, it checks that your key logs in (installing it with the password the first time), that `sudo` works without a password, and the Pi's serial number (next section). Then:
+
+On **the Pi**:
+- writes `/etc/sudoers.d/010-npec-pi` (sudo without a password, checked with `visudo` first);
+- writes `/etc/ssh/sshd_config.d/10-npec.conf`: key login on, **password login on** (checked with `sshd -t` first, then confirmed with `sshd -T`);
+- renames the Pi to `NAME` (hostname, `/etc/hosts`, `user-data` on the boot partition), and switches off Imager's first-boot tool (cloud-init), which would otherwise rename it back at every boot. Wi-Fi and network settings are not affected.
+
 On **your computer**:
-- the first time only, creates the fleet key `~/.ssh/npec_fleet_ed25519` (private) and `.pub` (public). No passphrase. **Back it up now** ([why](./00-how-this-works.md#ssh-keys-in-plain-words)). An existing key is reused, never replaced.
-- adds one line for the rig to [`inventory/hosts.yml`](../inventory/hosts.yml), and checks the file still reads correctly:
+- adds one line for the rig to `inventory/local.yml` (created the first time), and checks the file still reads correctly:
   ```yaml
           npec-rig-01: {ansible_host: 10.248.49.102, rig_serial: "ae12ae4d29a8cc51", rig_eth_mac: "88:a2:9e:09:6b:81", rig_wlan_mac: "88:a2:9e:09:6b:82"}
   ```
-
-On **the Pi**:
-- adds the fleet public key to `/home/pi/.ssh/authorized_keys`, so Ansible logs in without a password;
-- writes `/etc/sudoers.d/010-npec-pi` (sudo without a password, checked with `visudo` first);
-- writes `/etc/ssh/sshd_config.d/10-npec.conf`: key login on, **password login stays on** (checked with `sshd -t` first);
-- proves the key works: drops the password connection, logs in with the key only, checks sudo;
-- renames the Pi to `NAME` (hostname, `/etc/hosts`, `user-data` on the boot partition), and switches off Imager's first-boot tool (cloud-init), which would otherwise rename it back at every boot. Wi-Fi and network settings are not affected.
 
 ## How it keeps the fleet list clean
 
@@ -76,7 +76,7 @@ Every Pi 5 has a **serial number** burned into the board. Onboarding reads it an
 |---|---|
 | New Pi, new name | adds it |
 | Same Pi, same name again (re-imaged, or its IP changed) | updates its line, e.g. the new IP |
-| Same Pi under a **different** name | **refuses**: "This Pi (serial …) is already in the fleet as npec-rig-03" |
+| Same Pi under a **different** name | **refuses**: "This Pi (serial ...) is already in the fleet as npec-rig-03" |
 | Name already belongs to a **different** Pi | **refuses**: "npec-rig-01 is already a different Pi" |
 | Name not like `npec-rig-NN` | **refuses** |
 | Another rig was listed at this IP | goes ahead, and warns that the other rig's address probably changed |
@@ -89,10 +89,17 @@ After onboarding the rig accepts **both**:
 
 | Who | How |
 |---|---|
-| People | `ssh pi@10.248.49.102` (or `pi@npec-rig-01.local`) and the password from Imager, as before. No keys needed. |
-| Ansible (`make ...`) | The fleet key `~/.ssh/npec_fleet_ed25519`, without a password. |
+| People | `ssh pi@10.248.49.102` (or `pi@npec-rig-01.local`) and the rig password, as before. No keys needed. |
+| Ansible (`make ...`) | Each operator's own `~/.ssh/npec_ed25519`, put on the rig the first time that operator's computer met it. |
 
-This is the setup we use in the lab for now. Keep the Imager password in the team password manager.
+## A new operator
+
+Nothing to set up by hand. On their computer, in `ansible-npec`:
+
+- for a new Pi: `make onboard IP=...` as above;
+- for a rig that is already in the fleet: `make add-key IP=<its IP>` (asks the rig password once).
+
+Either way their key is put on that rig using the rig password, once per rig. There is nothing to commit. Keys already on a rig are never removed.
 
 ## Check it
 
@@ -111,15 +118,11 @@ ansible npec-rig-01 -m ansible.builtin.ping
 
 The first time Ansible meets a Pi it trusts the Pi's SSH identity automatically (`StrictHostKeyChecking=accept-new` in [`ansible.cfg`](../ansible.cfg)). After re-imaging that identity changes and SSH refuses until you run `make forget-host` ([09](./09-adding-replacing-a-pi.md)).
 
-## `make bootstrap`: only the key part
-
-`make bootstrap HOST=npec-rig-01` (or `IP=`) does only the key and sudo part of onboarding: no inventory line, no rename, no serial check. You rarely need it; onboard does everything bootstrap does.
-
 ## Later, not now: switch off password login
 
 Only when everyone who needs to log in has a key. After this, the password no longer works over SSH (it still works for `sudo` and on a screen and keyboard), so nobody can get in by guessing it.
 
-**Before you do this, back up `~/.ssh/npec_fleet_ed25519`.** Afterwards, if you lose that file, the only way back in is to re-image the SD card.
+Afterwards, a rig that nobody's key can reach any more has to be re-imaged, so make sure at least two people have run `make add-key` on every rig first. After hardening, `make add-key` no longer works on that rig, because it needs the password.
 
 ```sh
 make harden-ssh HOST=npec-rig-01
@@ -132,6 +135,6 @@ ansible-playbook playbooks/harden-ssh.yml --limit npec-rig-01
 ```
 </details>
 
-This playbook logs in with the key itself, so if it gets past the first step, key login certainly works. It sets `PasswordAuthentication no` and `KbdInteractiveAuthentication no`, asks sshd which settings it really uses (`sshd -T`), and stops with an error if passwords are still allowed. Re-running `make bootstrap` later does not turn password login back on.
+This playbook logs in with the key itself, so if it gets past the first step, key login certainly works. It sets `PasswordAuthentication no` and `KbdInteractiveAuthentication no`, asks sshd which settings it really uses (`sshd -T`), and stops with an error if passwords are still allowed. Re-running `make onboard` later does not turn password login back on.
 
-`make bootstrap` and `make harden-ssh` refuse to run without `HOST=` or `IP=`, so you can't accidentally run them on the whole fleet.
+`make harden-ssh` refuses to run without `HOST=` or `IP=`, so you can't accidentally run it on the whole fleet.

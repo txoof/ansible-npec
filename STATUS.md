@@ -50,7 +50,7 @@ Not built: `make snapshot` (save a JPEG to the control node).
 ## Resume checklist
 
 1. Power on the test Pi. Check it is reachable: `cd ~/ansible-npec && git pull && make ping HOST=npec-rig-01`.
-   - If it's `UNREACHABLE`, its IP probably changed. Find the new IP and run `make onboard NAME=npec-rig-01 IP=<new IP>`, then commit `inventory/hosts.yml`.
+   - If it's `UNREACHABLE`, its IP probably changed. Find the new IP and run `make onboard NAME=npec-rig-01 IP=<new IP>`, (onboard updates `inventory/local.yml`; nothing to commit).
 2. ~~Settle the open decisions 1 and 2 above.~~ Done.
 3. ~~End-to-end test on `npec-rig-01`~~ **Done 2026-10-21**, no camera attached:
    - `deploy-check` stopped at the clone, as expected on a fresh rig (git is not installed in check mode).
@@ -67,7 +67,7 @@ Not built: `make snapshot` (save a JPEG to the control node).
    - **Still to do in the chamber:** check the snapshot framing and recalibrate in the app. The old `calibration/current.json` (2026-10-21) can't come from a working camera on this rig (its libcamera could not drive one then); where it came from is unknown, so don't trust it. The stopped test experiment "62 reboot test" (2026-10-23, 155 MB) is still on the rig.
    - Untested: how a fresh deploy behaves once Raspberry Pi releases a libcamera newer than Arducam's (see docs/10).
    - **Versions pinned 2026-10-28** (until further notice): `npec_rig_version` is commit `4e2f1b7` (app #321, merged 2026-10-28; on `npec-rig-01` since 2026-10-28, and on `ac-testing`, updated outside ansible-npec at 15:13), and `npec_apt_pins` holds the camera, Hailo, kernel and firmware packages at the versions tested on `npec-rig-01` (docs/08). Tested: a pin blocks an available upgrade (tried with `tzdata`), and `update-os` upgraded 11 other packages but left every pinned one alone.
-   - **`npec-rig-01` has camera SN002** (`rig_camera_id` in its host_vars; health shows it as `camera_id`).
+   - **`npec-rig-01` has camera SN002** (`rig_camera_id` in its host_vars, local only; health shows it as `camera_id`).
    - Since 2026-10-28 `npec-rig-01` is the **development** rig (AGENTS.md). The experiment "development rig" runs on it.
    **Tailscale, installed by hand 2026-10-28** on `npec-rig-01` only (it's not in the playbooks; PLAN.md leaves Tailscale out of the fleet). It's on Aaron's tailnet as `npec-rig-01`, `100.68.69.36`. SSH and the API on port 8000 both work over it, so the rig can still be reached if its LAN IP changes. It's only insurance against that IP change: Tailscale won't be added to other rigs, and the inventory keeps the LAN IP. To find the new LAN IP, run `ssh pi@100.68.69.36 hostname -I`, then re-onboard as usual.
 6. **End-to-end test from a fresh SD card**, following only the docs (this also tests the docs):

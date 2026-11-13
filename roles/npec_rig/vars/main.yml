@@ -2,11 +2,3 @@
 # Internal values derived from the settings in group_vars/all/main.yml. Not meant to be changed.
 npec_rig_home: "/home/{{ rig_user }}"
 npec_rig_uv: "{{ npec_rig_home }}/.local/bin/uv"
-# With a deploy key, git talks to the SSH alias "github-npec-rig" (set up in ~/.ssh/config),
-# so a manual "git pull" on the rig uses the deploy key too.
-npec_rig_ssh_alias: github-npec-rig
-npec_rig_clone_url: >-
-  {{ npec_rig_repo_url | replace('git@github.com:', 'git@' ~ npec_rig_ssh_alias ~ ':')
-     if npec_rig_use_deploy_key else npec_rig_repo_url }}
-# GitHub's published ed25519 host key (https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints).
-npec_rig_github_hostkey: "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"

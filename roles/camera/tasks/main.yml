@@ -26,6 +26,7 @@
     append: true
   notify: Restart npec-rig
 
-- name: Install Arducam's libcamera (the stock one cannot drive this camera)
+# Arducam 64MP Hawkeye only: Arducam's own libcamera build (the stock one cannot drive this camera).
+- name: Arducam 64MP Hawkeye libcamera packages
   ansible.builtin.import_tasks: arducam_libcamera.yml
   when: npec_arducam_libcamera_enabled | bool

@@ -1,7 +1,7 @@
 ---
 # Shared first play. With make ... IP=1.2.3.4 it adds that address as a host in group "adhoc",
 # so the next plays (hosts: "{{ target_hosts | default('rigs') }}") reach a Pi that is not in
-# inventory/hosts.yml yet. group_vars/all still applies to it.
+# inventory/local.yml yet. group_vars/all still applies to it.
 - name: Add a rig given by IP address
   hosts: localhost
   gather_facts: false

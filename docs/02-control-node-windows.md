@@ -1,4 +1,4 @@
-# 02 · Set up Windows (WSL2) as the control node
+# 02. Set up Windows (WSL2) as the control node
 
 Ansible does not run on Windows itself. It runs inside **WSL2**, a small Ubuntu Linux that Windows can run next to your normal programs. You do this once per PC. It takes about 20 minutes.
 
@@ -17,14 +17,13 @@ From now on, type every command in this guide in the **Ubuntu** window, not in P
 ## 2. Install the tools
 
 ```sh
-sudo apt update && sudo apt install -y pipx sshpass git make
+sudo apt update && sudo apt install -y pipx git make
 pipx ensurepath
 ```
 
 Close the Ubuntu window and open it again so `pipx ensurepath` takes effect.
 
-- **pipx** installs Python programs (like Ansible) in their own little box.
-- **sshpass** lets Ansible type the SSH password during the very first login to a new Pi (`make onboard`).
+**pipx** installs Python programs (like Ansible) in their own little box.
 
 ## 3. Install Ansible
 
@@ -77,7 +76,7 @@ make setup
 
 ```sh
 ansible-galaxy collection install -r requirements.yml
-command -v sshpass
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/npec_ed25519    # only if the file does not exist yet
 ```
 </details>
 
@@ -101,7 +100,7 @@ ping -c 3 npec-rig-01.local
 ```
 
 - If you get replies, `.local` names work for you.
-- If you get `Name or service not known` (most likely), put the Pi's **IP address** in the inventory instead. For example, in [`inventory/hosts.yml`](../inventory/hosts.yml):
+- If you get `Name or service not known` (most likely), put the Pi's **IP address** in the inventory instead. For example, in `inventory/local.yml`:
   ```yaml
   npec-rig-01:
     ansible_host: 192.168.1.51

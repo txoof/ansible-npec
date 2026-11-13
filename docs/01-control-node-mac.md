@@ -1,6 +1,6 @@
-# 01 · Set up a Mac as the control node
+# 01. Set up a Mac as the control node
 
-You do this once per Mac. It takes about 15 minutes. Open the **Terminal** app (Applications → Utilities → Terminal) and type the commands there.
+You do this once per Mac. It takes about 15 minutes. Open the **Terminal** app (Applications -> Utilities -> Terminal) and type the commands there.
 
 ## 1. Install the Apple command line tools
 
@@ -24,15 +24,14 @@ Check it works:
 brew --version
 ```
 
-## 3. Install pipx and sshpass
+## 3. Install pipx
 
 ```sh
-brew install pipx sshpass
+brew install pipx
 pipx ensurepath
 ```
 
-- **pipx** installs Python programs (like Ansible) in their own little box so they don't break anything else.
-- **sshpass** lets Ansible type the SSH password for you during the very first login to a new Pi (`make onboard`). It is in Homebrew's main list, so no extra "tap" is needed.
+**pipx** installs Python programs (like Ansible) in their own little box so they don't break anything else.
 
 Close and reopen Terminal so `pipx ensurepath` takes effect.
 
@@ -85,25 +84,14 @@ From now on, always run `make` commands from inside `~/ansible-npec`.
 make setup
 ```
 
-This installs the Ansible add-ons the playbooks need (from `requirements.yml`) and checks that `ansible-playbook` and `sshpass` are there.
+This installs the Ansible add-ons the playbooks need (from `requirements.yml`), checks that `ansible-playbook` is there, and creates your operator key `~/.ssh/npec_ed25519` ([what that is](./00-how-this-works.md#ssh-keys-in-plain-words)).
 
 <details><summary>Without make</summary>
 
 ```sh
 ansible-galaxy collection install -r requirements.yml
-command -v sshpass
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/npec_ed25519    # only if the file does not exist yet
 ```
 </details>
 
 You're ready. Next: [03-flash-sd-card.md](./03-flash-sd-card.md).
-
-## If sshpass will not install
-
-There is no fallback inside Ansible any more: the old "paramiko" connection was removed in ansible-core 2.21. Instead, skip passwords altogether:
-
-1. Create the fleet key by hand (onboard will keep using it):
-   ```sh
-   ssh-keygen -t ed25519 -N "" -C npec-fleet -f ~/.ssh/npec_fleet_ed25519
-   ```
-2. When you flash the SD card, choose **public-key authentication** in Imager and give it `~/.ssh/npec_fleet_ed25519.pub` (see [03](./03-flash-sd-card.md#6-remote-access)).
-3. Run `make onboard NAME=npec-rig-01 IP=<its IP>` as usual. At the `SSH password:` prompt, just press **Enter**: the key already works, so no password is needed.

@@ -1,26 +1,33 @@
 ---
 # Follows https://www.raspberrypi.com/documentation/computers/ai.html (trixie).
-# hailo-all and hailo-h10-all conflict: install only the one that matches the board.
-- name: Install dkms and kernel headers (to build the Hailo PCIe driver)
-  ansible.builtin.apt:
-    name: [dkms, linux-headers-rpi-2712]
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
+# hailo-all and hailo-h10-all conflict, so the board is detected first (detect.yml) and only its
+# package is installed. A rig with no Hailo board skips the rest.
+- name: Detect the Hailo board
+  ansible.builtin.import_tasks: detect.yml
 
-- name: Install {{ npec_hailo_package }}
-  ansible.builtin.apt:
-    name: "{{ npec_hailo_package }}"
-    state: present
-  notify: Reboot rig
+- name: Install the Hailo software for the detected board
+  when: hailo_enabled | bool
+  block:
+    - name: Install dkms and kernel headers (to build the Hailo PCIe driver)
+      ansible.builtin.apt:
+        name: [dkms, linux-headers-rpi-2712]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
 
-- name: Set PCIe speed for the Hailo in config.txt
-  ansible.builtin.blockinfile:
-    path: /boot/firmware/config.txt
-    marker: "# {mark} NPEC hailo (managed by ansible-npec)"
-    insertafter: EOF
-    block: |
-      [all]
-      dtparam=pciex1_gen=3
-    state: "{{ 'present' if npec_hailo_pcie_gen3 else 'absent' }}"
-  notify: Reboot rig
+    - name: Install {{ hailo_package }}
+      ansible.builtin.apt:
+        name: "{{ hailo_package }}"
+        state: present
+      notify: Reboot rig
+
+    - name: Set PCIe speed for the Hailo in config.txt
+      ansible.builtin.blockinfile:
+        path: /boot/firmware/config.txt
+        marker: "# {mark} NPEC hailo (managed by ansible-npec)"
+        insertafter: EOF
+        block: |
+          [all]
+          dtparam=pciex1_gen=3
+        state: "{{ 'present' if npec_hailo_pcie_gen3 else 'absent' }}"
+      notify: Reboot rig

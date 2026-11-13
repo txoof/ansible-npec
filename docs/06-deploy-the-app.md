@@ -5,11 +5,21 @@
 | Part (tag) | What it does |
 |---|---|
 | `base` | Waits for first-boot setup to finish, installs the apt packages, sets hostname, timezone (`Europe/Amsterdam`) and locale (`en_GB.UTF-8`), makes sure automatic upgrades are off, caps the system log at 200 MB. |
-| `camera` | Sets `camera_auto_detect=0` and adds `dtoverlay=arducam-64mp,cam0` to `/boot/firmware/config.txt`; adds `pi` to the `video` and `i2c` groups. |
-| `hailo` | Installs `dkms` and `hailo-all` (only when `npec_hailo_enabled: true`). |
-| `app` | Installs the deploy key, clones the app to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
+| `camera` | Sets `camera_auto_detect=0` and adds `dtoverlay=arducam-64mp,cam0` to `/boot/firmware/config.txt`; adds `pi` to the `video` and `i2c` groups. **Arducam 64MP Hawkeye only** (on when `npec_camera_overlay` is `arducam-64mp,...`): installs Arducam's own `libcamera0.7` and `libcamera-ipa` and holds them (see below). |
+| `hailo` | Looks for a Hailo board with `lspci`. If there is one, installs `dkms` and the package for that board: `hailo-all` (Hailo-8, Hailo-8L) or `hailo-h10-all` (Hailo-10H). A rig without a board skips this. Nothing to set per rig. |
+| `app` | Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
 
-Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.md)) and the vault with the deploy key ([05](./05-deploy-key-and-vault.md)).
+The camera must be fitted first: [Camera and Pi Installation](https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation) in the npec-camera-rig hardware docs.
+
+### Arducam 64MP Hawkeye only: Arducam's libcamera
+
+Raspberry Pi's `libcamera-ipa` has no tuning file for this sensor, so the camera cannot be opened even though the kernel finds it (the app's health then says `no_camera`). Arducam publishes its own build with the file. The `camera` part installs it from Arducam's GitHub release ([Arducam's 64MP Hawkeye docs](https://arducam-doc.pages.dev/Raspberry-Pi-Camera/Native-camera/64MP-Hawkeye)), checks each download's SHA-256, and **holds** both packages so `make update-os` cannot put Raspberry Pi's version back. Version and checksums are in [`main.yml`](../inventory/group_vars/all/main.yml) as `npec_arducam_libcamera_*`; the steps are in [`roles/camera/tasks/arducam_libcamera.yml`](../roles/camera/tasks/arducam_libcamera.yml). Other camera packages, the Hailo packages and the kernel are pinned to tested versions (`npec_apt_pins`).
+
+- **Another camera:** set `npec_camera_overlay`; the Arducam step then turns itself off.
+- **Newer Arducam build:** set `npec_arducam_libcamera_version` and both checksums (`sha256sum` of each `.deb`), then `make deploy`.
+- **`make update-os` reports held packages or a libcamera conflict:** a Raspberry Pi package now needs a newer libcamera than the held one. Move to Arducam's newer build as above.
+
+Before the first deploy you need an onboarded rig ([04](./04-onboard-a-new-pi.md)).
 
 ## Steps
 
@@ -23,7 +33,7 @@ Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.m
    ```sh
    make deploy HOST=npec-rig-01
    ```
-   The first run takes 10–20 minutes (apt packages, Hailo driver build).
+   The first run takes 10-20 minutes (apt packages, Hailo driver build).
 
 3. **The first reboot.** The camera and Hailo settings only work after a reboot, so the first deploy reboots the rig by itself at the end and waits for it to come back. Do not unplug it. To be asked instead, set `npec_allow_reboot: false` in [`main.yml`](../inventory/group_vars/all/main.yml); deploy then says "needs a reboot" and you run `make reboot HOST=npec-rig-01` when it suits you.
 
@@ -40,7 +50,6 @@ Before the first deploy you need: an onboarded rig ([04](./04-onboard-a-new-pi.m
 ```sh
 ansible-playbook playbooks/site.yml --limit npec-rig-01 --check --diff
 ansible-playbook playbooks/site.yml --limit npec-rig-01
-# add --vault-password-file .vault_pass (or --ask-vault-pass) once the vault exists
 ```
 </details>
 
@@ -62,11 +71,6 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 
 ## Settings you may want to change
 
-All in [`inventory/group_vars/all/main.yml`](../inventory/group_vars/all/main.yml), each one commented. For one rig only, make `inventory/host_vars/npec-rig-01.yml` with the same key. For example, a rig without a Hailo:
-
-```yaml
-# inventory/host_vars/npec-rig-07.yml
-npec_hailo_enabled: false
-```
+All in [`inventory/group_vars/all/main.yml`](../inventory/group_vars/all/main.yml), each one commented. For one rig only, put the same key in `inventory/host_vars/<rig>.yml` (on your computer, not in git; onboard never touches it).
 
 > **Two notes for the app repo** (proposed upstream fixes, not done here): its README should say that `python3-opencv` and `python3-picamera2` come from apt, and its `deploy/npec-rig.service` could add `StateDirectory=npec-rig`. Our own service file is [`roles/npec_rig/templates/npec-rig.service.j2`](../roles/npec_rig/templates/npec-rig.service.j2).

@@ -113,7 +113,7 @@
     health_warn: >-
       {{ health_warn
          + (['no camera found (no ' ~ npec_camera_sensor ~ ' sensor): power off, attach the camera, '
-             ~ 'boot, then make health HOST=' ~ inventory_hostname]
+             ~ 'boot, then make health HOST=' ~ inventory_hostname ~ '. Cable: ' ~ npec_camera_install_doc]
             if not health_has_camera else [])
          + (['camera is restarting'] if health_has_camera and health_state == 'restarting' else [])
          + (['photos flagged: ' ~ (health_cam.photos_flagged_reason | default('?'))]

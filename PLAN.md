@@ -1,5 +1,7 @@
 # Plan: `npec-rig-ansible`, a fleet deployment repo for NPEC camera rigs
 
+> **History.** This is the original plan. Parts are superseded: there is no fleet key, deploy key, vault, sshpass or bootstrap any more (per-operator keys via `scripts/first-contact.sh`, public app repo over HTTPS), and the rig list is `inventory/local.yml` on each operator's computer. The docs in `docs/` describe how it works now.
+
 ## Context
 The NPEC camera rig app (`/home/pi/npec_camera_rig`, private repo `txoof/npec-camera-rig`) runs on one hand-configured Pi 5 (`ac-testing`). PLAN.md expects about 15 rigs. We need a git repo, built in `/home/pi/ansible` and later pushed to a new private GitHub repo, that lets a **novice** on a **Mac or Windows (WSL2)** machine do four things:
 1. Flash Pi 5 SD cards with Raspberry Pi Imager.
@@ -36,27 +38,27 @@ ansible.cfg                   inventory path, ssh_args StrictHostKeyChecking=acc
                               private_key_file=~/.ssh/npec_fleet_ed25519, pipelining, yaml callback
 requirements.yml              ansible.posix, community.general, community.crypto
 inventory/hosts.yml           example group `rigs` with npec-rig-01..03 (ansible_host optional IP)
-inventory/group_vars/all/main.yml     every tunable, commented (rig_user, repo url/branch, hailo, tz…)
+inventory/group_vars/all/main.yml     every tunable, commented (rig_user, repo url/branch, hailo, tz...)
 inventory/group_vars/all/vault.yml.example   deploy-key placeholder; real vault.yml is gitignored/encrypted
 playbooks/
-  bootstrap.yml        password → key (see below)
+  bootstrap.yml        password -> key (see below)
   harden-ssh.yml       opt-in: disable password auth after key login is proven
   site.yml             base + camera + hailo + npec_rig (idempotent; safe to re-run)
   health.yml           system + API health, fleet summary table (tags: system, api)
-  update-os.yml        apt full-upgrade, serial batches, stop service → reboot if needed → health
-  update-app.yml       git pull + reinstall + restart only on change → health check
+  update-os.yml        apt full-upgrade, serial batches, stop service -> reboot if needed -> health
+  update-app.yml       git pull + reinstall + restart only on change -> health check
   reboot.yml           graceful reboot (stops service first)
 roles/
-  control_keys/   (delegate_to localhost, run_once) community.crypto.openssh_keypair → ~/.ssh/npec_fleet_ed25519
+  control_keys/   (delegate_to localhost, run_once) community.crypto.openssh_keypair -> ~/.ssh/npec_fleet_ed25519
   ssh_access/     authorized_key for rig_user, sshd drop-in 10-npec.conf (sorts before 50-cloud-init.conf), validate `sshd -t`
   base/           wait `cloud-init status --wait`, apt cache/pkgs, hostname, tz, locale, unattended off, journald size cap
   camera/         blockinfile at EOF of config.txt (+ reboot handler), video/i2c groups for rig_user
   hailo/          hailo-all + PCIe gen3 dtparam, guarded by npec_hailo_enabled; health reports `hailortcli fw-control identify` if present
-  npec_rig/       deploy key → ~pi/.ssh/npec_deploy_key + ssh config Host alias, git clone, uv, venv, data dir, unit, handlers restart/health
+  npec_rig/       deploy key -> ~pi/.ssh/npec_deploy_key + ssh config Host alias, git clone, uv, venv, data dir, unit, handlers restart/health
   health/         tasks reused by health.yml / update-*.yml
 docs/
   00-how-this-works.md        concepts for novices: control node, inventory, playbook, idempotency, SSH keys in plain words
-  01-control-node-mac.md      Homebrew → pipx → `pipx install --include-deps ansible` → sshpass → clone repo → galaxy install
+  01-control-node-mac.md      Homebrew -> pipx -> `pipx install --include-deps ansible` -> sshpass -> clone repo -> galaxy install
   02-control-node-windows.md  WSL2 Ubuntu install, apt pipx/sshpass/git, cloning inside WSL home (not /mnt/c), mDNS/IP caveat + mirrored networking
   03-flash-sd-card.md         Imager on Mac/Win: device Pi 5, OS Lite 64-bit, customisation (hostname npec-rig-NN, user pi + known password,
                               Wi-Fi + country NL, locale/tz, **enable SSH with password auth**), how to find IP
@@ -96,7 +98,7 @@ Every doc shows the `make` command first and the raw `ansible-playbook` equivale
 |---|---|
 | `setup` | install galaxy collections from requirements.yml, check ansible/sshpass are present |
 | `ping` | connectivity test (`ansible -m ping`) |
-| `bootstrap` | password → key setup (`-k -K` prompts) |
+| `bootstrap` | password -> key setup (`-k -K` prompts) |
 | `harden-ssh` | disable password SSH |
 | `deploy` | site.yml |
 | `deploy-check` | site.yml `--check --diff` (dry run) |
