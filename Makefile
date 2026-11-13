@@ -52,7 +52,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible ensure-key setup onboard imager-key add-key ping harden-ssh deploy deploy-check health \
+.PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy deploy-check health \
 	health-api health-system update-os update-app reboot poweroff nfs nfs-remove imgview forget-host lint
 
 help: ## Show this list
@@ -82,12 +82,13 @@ setup: check-ansible ensure-key ## Install the Ansible collections and create yo
 ping: check-ansible ## Check Ansible can log in to the rig(s)
 	$(ANSIBLE) $(PING_TARGET) -m ansible.builtin.ping $(ARGS)
 
-onboard: check-ansible ## Add a Pi to the fleet: make onboard IP=10.248.49.102 [NAME=npec-rig-01 to set or change its name]
+onboard: check-ansible ## Add a Pi to the fleet: make onboard IP=10.248.49.102 [NAME=s8-standard to set or change its name]
 	@if [ -z "$(IP)" ]; then \
-		echo "Usage: make onboard IP=10.248.49.102  [NAME=npec-rig-01]  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
+		echo "Usage: make onboard IP=10.248.49.102  [NAME=s8-standard]  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
 	@$(MAKE) --no-print-directory ensure-key
 	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
-	$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) -e rig_ip=$(IP) $(ARGS)
+	@$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) $(if $(UPDATE),-e onboard_update_flag=$(UPDATE)) -e rig_ip=$(IP) $(ARGS) \
+		|| { printf '\n\033[1;31m%s\033[0m\n\n' "ONBOARD STOPPED: $(IP) was not onboarded. The reason is in the red message above (look for 'fatal')."; exit 1; }
 
 imager-key: ensure-key ## Print your public key, for Imager's public-key option (docs/03, optional)
 	@cat "$(OPERATOR_KEY).pub"
@@ -96,6 +97,10 @@ imager-key: ensure-key ## Print your public key, for Imager's public-key option 
 add-key: ensure-key ## Reach a rig this computer has never logged in to (asks its password once): make add-key IP=...
 	@[ -n "$(IP)" ] || { echo "Usage: make add-key IP=10.248.49.102"; exit 1; }
 	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
+
+rename: check-ansible ## Give a rig a new name (it moved chamber): make rename HOST=npec-rig-04 NAME=s8-standard
+	@[ -n "$(HOST)" ] && [ -n "$(NAME)" ] || { echo "Usage: make rename HOST=<current name> NAME=<new name>"; exit 1; }
+	$(ANSIBLE_PLAYBOOK) playbooks/rename.yml -e rig_old=$(HOST) -e rig_new=$(NAME) $(if $(RENAME),-e rename_confirm=$(RENAME)) $(ARGS)
 
 harden-ssh: check-ansible ## Switch off password SSH (only after onboard worked)
 	$(NEED_TARGET)

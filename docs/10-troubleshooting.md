@@ -3,7 +3,7 @@
 Add `ARGS=-v` (or `-vvv`) to any `make` command to see more detail.
 
 ## "REMOTE HOST IDENTIFICATION HAS CHANGED" / host key verification failed
-The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then onboard again with the same name. See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
+The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then onboard again (a re-imaged card is a new Pi to onboard). See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
 
 ## UNREACHABLE / "Could not resolve hostname npec-rig-01.local"
 - Is the Pi on, with the green light flickering? First boot takes a few minutes.
@@ -53,17 +53,17 @@ Install make ([01](./01-control-node-mac.md), [02](./02-control-node-windows.md)
 ## ansible ignores ansible.cfg ("[WARNING]: Ansible is being run in a world writable directory")
 You are on WSL under `/mnt/c/...`. Clone the repo into your Linux home (`~/ansible-npec`) instead ([02](./02-control-node-windows.md)).
 
-## onboard: "This Pi (serial ...) is already in the fleet as npec-rig-03"
-That Pi is already listed under another name. Use that name (`make onboard NAME=npec-rig-03 IP=...`), or, to rename it, delete its old line from `inventory/local.yml` first ([09](./09-adding-replacing-a-pi.md#rename-a-rig)).
+## onboard: "ALREADY ONBOARDED: this Pi is the rig npec-rig-03"
+The Pi has the onboard marker file, so it is set up already. The message lists what to do: `make rename` if it moved chamber, `make onboard IP=... UPDATE=yes` if your list is missing it or has an old IP, or re-image the card to start over as a new rig.
 
-## onboard: "This Pi is called ..., not npec-rig-NN, so it has no rig name yet"
-The hostname typed in Imager is not a rig name (or Imager's default `raspberrypi` was kept). Run the line onboard printed, `make onboard NAME=npec-rig-NN IP=...`, with the suggested name or the one on the case. Onboard renames the Pi.
+## onboard: "This Pi is called ..., which is not a rig name yet"
+Imager's default `raspberrypi` was kept, or the hostname has capitals or characters other than lowercase letters, digits and hyphens. Run `make onboard NAME=<rig name> IP=...` with the chamber name (the one on the case). Onboard renames the Pi.
 
 ## onboard: "npec-rig-01 is already a different Pi"
-The name belongs to another board. Pick the next free name. If the old Pi is gone for good, delete its line from `inventory/local.yml` first ([09](./09-adding-replacing-a-pi.md#retire-a-rig)).
+The name belongs to another board. Pick another name. If the old Pi is gone for good, delete its line from `inventory/local.yml` first ([09](./09-adding-replacing-a-pi.md#retire-a-rig)).
 
 ## health: "FAIL WRONG PI: ... is serial ..., inventory says ..."
-The IP in `inventory/local.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard IP=<new IP>` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). DHCP reservations, if you can get them, stop this.
+The IP in `inventory/local.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard IP=<new IP> UPDATE=yes` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). DHCP reservations, if you can get them, stop this.
 
-## health: "not onboarded (no serial in inventory/local.yml)"
-The rig was added to the inventory by hand. Run `make onboard IP=<its IP>` once to record its serial number.
+## health: "no serial in inventory/local.yml"
+The rig was added to the inventory by hand. Run `make onboard IP=<its IP> UPDATE=yes` once to record its serial number (without `UPDATE=yes` if it was never onboarded).

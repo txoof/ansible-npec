@@ -1,7 +1,7 @@
 ---
 # Bring a freshly flashed Pi into the fleet, in one go:
 #   make onboard IP=10.248.49.102                  name taken from the Pi (hostname set in Imager)
-#   make onboard NAME=npec-rig-01 IP=10.248.49.102  set or change the name
+#   make onboard NAME=s8-standard IP=10.248.49.102  set or change the name (name it after its chamber)
 # make first runs scripts/first-contact.sh: it creates your operator key if needed and, if the Pi
 # does not know it yet, asks once for the rig password and installs it. This playbook then only
 # uses that key:
@@ -22,7 +22,7 @@
     - name: Check IP was given
       ansible.builtin.assert:
         that: rig_ip | default('') | length > 0
-        fail_msg: "Usage: make onboard IP=10.248.49.102   (or NAME=npec-rig-NN IP=... to set or change the name)"
+        fail_msg: "Usage: make onboard IP=10.248.49.102   (or NAME=<rig name> IP=... to set or change the name)"
         quiet: true
 
     - name: Remember the Pi by its address until its name is known
@@ -40,11 +40,11 @@
   hosts: onboard_probe
   gather_facts: false
   vars:
-    onboard_pattern: "{{ onboard_name_pattern | default('^npec-rig-[0-9]{2}$') }}"
-    # Next number not used in your inventory/local.yml, as a suggestion for a new Pi.
-    onboard_next_free: >-
-      {{ 'npec-rig-%02d' | format(((groups['all'] | select('match', onboard_pattern)
-                                    | map('regex_replace', '^.*-', '') | map('int') | list) + [0]) | max + 1) }}
+    # Lowercase letters, digits and hyphens, 1 to 63 characters, no hyphen at either end.
+    # Lowercase only: the network ignores case but Ansible does not (S8 and s8 would be two rigs).
+    onboard_pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+    # Not a rig name: Imager's default, and names Ansible already uses.
+    onboard_reserved: [raspberrypi, localhost, all, ungrouped, rigs]
   tasks:
     - name: Read the Pi's hostname
       ansible.builtin.command: hostname
@@ -56,15 +56,105 @@
       ansible.builtin.set_fact:
         onboard_name: "{{ rig_name | default('', true) or onboard_hostname.stdout | trim }}"
 
-    - name: Check the name looks like npec-rig-NN
+    # Is this Pi onboarded already? The marker file onboard leaves on the Pi says so
+    # (npec_onboard_marker). A re-imaged card has none: that Pi is treated as new.
+    - name: Read the onboard marker file on the Pi
+      ansible.builtin.slurp:
+        src: "{{ npec_onboard_marker }}"
+      register: onboard_marker_raw
+      failed_when: false
+
+    - name: Read the Pi's serial number
+      ansible.builtin.import_tasks: ../roles/health/tasks/read_identity.yml
+
+    - name: Note what is already known about this Pi
+      vars:
+        onboard_in_list: >-
+          {{ groups['all'] | map('extract', hostvars) | selectattr('rig_serial', 'defined')
+             | selectattr('rig_serial', 'equalto', rig_serial_seen)
+             | map(attribute='inventory_hostname') | list }}
+      ansible.builtin.set_fact:
+        onboard_marker: >-
+          {{ (onboard_marker_raw.content | b64decode | from_yaml)
+             if onboard_marker_raw.content is defined else {} }}
+        onboard_listed_as: "{{ (onboard_in_list + ['']) | first }}"
+        onboard_update: "{{ onboard_update_flag | default('') | lower == 'yes' }}"
+
+    - name: Stop, this Pi is already onboarded
+      ansible.builtin.fail:
+        msg: |-
+
+          ======================================================================
+            ALREADY ONBOARDED: this Pi is the rig {{ onboard_marker.name }}.
+            Nothing was changed.
+          ======================================================================
+            Pi at {{ rig_ip }}, serial {{ rig_serial_seen }}
+            First onboarded {{ onboard_marker.first_onboarded_utc | default('?') }}
+            Last change {{ onboard_marker.last_onboarded_utc | default('?') }} ({{ onboard_marker.last_event | default('?') }}) by {{ onboard_marker.last_onboarded_by | default('?') }}
+            {{ ('In your list as ' ~ onboard_listed_as ~ ' at ' ~ hostvars[onboard_listed_as].ansible_host | default('?'))
+               if onboard_listed_as else 'Not in your list (inventory/local.yml) on this computer.' }}
+
+            What do you want to do?
+            - It moved to another chamber: give it that chamber's name
+          {% if onboard_listed_as == onboard_marker.name %}
+                make rename HOST={{ onboard_marker.name }} NAME={{ (rig_name | default('', true)) or '<new name>' }}
+          {% else %}
+                make onboard IP={{ rig_ip }} UPDATE=yes
+                make rename HOST={{ onboard_marker.name }} NAME={{ (rig_name | default('', true)) or '<new name>' }}
+          {% endif %}
+            - Your list is missing it or has an old IP (new computer, IP changed):
+                make onboard IP={{ rig_ip }} UPDATE=yes
+            - Start over with it as a new rig: re-image its SD card, then make onboard.
+      when:
+        - onboard_marker.name is defined
+        - not onboard_update
+
+    - name: Stop, UPDATE=yes does not rename
+      ansible.builtin.fail:
+        msg: |-
+
+          ======================================================================
+            NOT UPDATED: this Pi is the rig {{ onboard_marker.name }}, not {{ rig_name }}.
+            Nothing was changed. To rename it:
+                make rename HOST={{ onboard_marker.name }} NAME={{ rig_name }}
+            (run make onboard IP={{ rig_ip }} UPDATE=yes first if it is not in your list)
+          ======================================================================
+      when:
+        - onboard_marker.name is defined
+        - onboard_update
+        - rig_name | default('', true) not in ['', onboard_marker.name]
+
+    - name: Use the name from the marker file
+      ansible.builtin.set_fact:
+        onboard_name: "{{ onboard_marker.name }}"
+      when: onboard_marker.name is defined
+
+    - name: Stop, UPDATE=yes is only for a Pi that is already onboarded
+      ansible.builtin.fail:
+        msg: >-
+          {{ rig_ip }} has no onboard marker file, so it is not an onboarded rig yet.
+          Run make onboard IP={{ rig_ip }} without UPDATE=yes. Nothing was changed.
+      when:
+        - onboard_marker.name is not defined
+        - onboard_update
+
+    # No marker, but your list has this serial under another name: the card was re-imaged and the
+    # Pi is being set up again (often for another chamber). Its old line is replaced.
+    - name: Note the old entry this Pi replaces
+      ansible.builtin.set_fact:
+        onboard_replaces: "{{ onboard_listed_as if onboard_listed_as not in ['', onboard_name] else '' }}"
+
+    - name: Check the name can be a rig name
       ansible.builtin.assert:
-        that: onboard_name is match(onboard_pattern)
+        that:
+          - onboard_name is match(onboard_pattern)
+          - onboard_name not in onboard_reserved
         fail_msg: >-
-          {{ ('"' ~ rig_name ~ '" is not a rig name: use npec-rig- and two digits.')
+          {{ ('"' ~ rig_name ~ '" cannot be a rig name.')
              if rig_name | default('', true)
-             else ('This Pi is called "' ~ onboard_name ~ '", not npec-rig-NN, so it has no rig name yet.') }}
-          The next free name in your inventory/local.yml is {{ onboard_next_free }}:
-          make onboard NAME={{ onboard_next_free }} IP={{ rig_ip }}   (and write the name on the case)
+             else ('This Pi is called "' ~ onboard_name ~ '", which is not a rig name yet.') }}
+          Name the rig after its chamber, using lowercase letters, digits and hyphens only (for
+          example s8-standard): make onboard NAME=s8-standard IP={{ rig_ip }}   (and write the name on the case)
         quiet: true
 
     - name: Say where the name came from
@@ -73,7 +163,7 @@
           {{ ('Name from the Pi: ' ~ onboard_name)
              if not rig_name | default('', true)
              else ('Name from NAME=: ' ~ onboard_name
-                   ~ ((', renaming the Pi from ' ~ onboard_hostname.stdout | trim)
+                   ~ ((', the Pi will be renamed from ' ~ onboard_hostname.stdout | trim)
                       if onboard_hostname.stdout | trim != onboard_name else '')) }}
 
     - name: Remember the rig under its name for the rest of this run
@@ -82,6 +172,8 @@
         ansible_host: "{{ rig_ip }}"
         groups: onboard
         ansible_ssh_extra_args: "-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o IdentitiesOnly=yes"
+        onboard_replaces: "{{ onboard_replaces }}"
+        onboard_known: "{{ onboard_marker.name is defined }}"
         onboard_old_entry: >-
           {{ {'ansible_host': hostvars[onboard_name].ansible_host | default(None),
               'rig_serial': hostvars[onboard_name].rig_serial | default(None)}
@@ -116,19 +208,6 @@
       ansible.builtin.assert:
         that: rig_serial_seen | length > 0
         fail_msg: "Could not read the serial number from /sys/firmware/devicetree/base/serial-number."
-        quiet: true
-
-    - name: Check this Pi is not in the fleet under another name
-      vars:
-        onboard_same_serial: >-
-          {{ groups['all'] | reject('equalto', inventory_hostname) | map('extract', hostvars)
-             | selectattr('rig_serial', 'defined') | selectattr('rig_serial', 'equalto', rig_serial_seen)
-             | map(attribute='inventory_hostname') | list }}
-      ansible.builtin.assert:
-        that: onboard_same_serial | length == 0
-        fail_msg: >-
-          This Pi (serial {{ rig_serial_seen }}) is already in the fleet as {{ onboard_same_serial | join(', ') }}.
-          To give it a new name, first remove that line from inventory/local.yml.
         quiet: true
 
     - name: Check the name does not belong to a different Pi
@@ -200,6 +279,16 @@
       delegate_to: localhost
       become: false
 
+    - name: Remove the line of the name this Pi had before ({{ onboard_replaces }})
+      ansible.builtin.lineinfile:
+        path: "{{ npec_local_inventory }}"
+        regexp: '^\s+{{ onboard_replaces | regex_escape }}:'
+        state: absent
+        validate: ansible-inventory -i %s --list
+      when: onboard_replaces != ''
+      delegate_to: localhost
+      become: false
+
     - name: Add the rig to inventory/local.yml
       ansible.builtin.lineinfile:
         path: "{{ npec_local_inventory }}"
@@ -223,12 +312,29 @@
         name: base
         tasks_from: hostname
 
+    - name: Leave the onboard marker file on the Pi
+      ansible.builtin.import_role:
+        name: base
+        tasks_from: marker
+      vars:
+        marker_event: "{{ 'update' if onboard_known | bool else 'onboard' }}"
+
   post_tasks:
-    - name: Next steps
+    - name: Done
       ansible.builtin.debug:
-        msg:
-          - "{{ inventory_hostname }} (serial {{ rig_serial_seen }}) is in the fleet. Key login and password login both work."
-          - "Optional, for a fixed address (DHCP reservation) if your network admin can make one, on {{ rig_iface_seen }}:
-            {{ inventory_hostname }}  {{ rig_iface_seen }} MAC {{ rig_eth_mac_seen if rig_iface_seen == 'eth0' else rig_wlan_mac_seen }}
-            -> {{ ansible_host }}"
-          - "Next: deploy the app: make deploy HOST={{ inventory_hostname }}"
+        msg: |-
+
+          ======================================================================
+            {{ 'UPDATED' if onboard_known | bool else 'ONBOARDED' }}: {{ inventory_hostname }}
+          ======================================================================
+            Pi at {{ ansible_host }}, serial {{ rig_serial_seen }}
+            Network: {{ rig_iface_seen }}, MAC {{ rig_eth_mac_seen if rig_iface_seen == 'eth0' else rig_wlan_mac_seen }}
+              (eth0 {{ rig_eth_mac_seen }}, wlan0 {{ rig_wlan_mac_seen }}; the DHCP list needs the MAC)
+            Recorded on the Pi in {{ npec_onboard_marker }}
+            and on this computer in inventory/local.yml.
+          {% if onboard_replaces %}
+            This Pi was {{ onboard_replaces }} before; that line in your list is replaced.
+          {% endif %}
+
+            Next: deploy the app:  make deploy HOST={{ inventory_hostname }}
+            Write {{ inventory_hostname }} on the rig's case.

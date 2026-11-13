@@ -12,21 +12,27 @@ Every rig is one line in `inventory/local.yml`, your own list on this computer: 
 
 ## A rig got a new IP address
 
-Without a DHCP reservation a rig can get a new IP. Then `make` says the rig is `UNREACHABLE`, or `make health` says `FAIL  WRONG PI` (another Pi now has the old IP). Find the new IP ([how](./03-flash-sd-card.md#finding-the-pis-ip-address)) and run onboard again with the new IP. The Pi still has its name, so that is all onboard needs:
+Without a DHCP reservation a rig can get a new IP. Then `make` says the rig is `UNREACHABLE`, or `make health` says `FAIL  WRONG PI` (another Pi now has the old IP). Find the new IP ([how](./03-flash-sd-card.md#finding-the-pis-ip-address)) and update your list:
 
 ```sh
-make onboard IP=10.248.49.130
+make onboard IP=10.248.49.130 UPDATE=yes
 ```
 
-The serial number proves it is the same Pi, so onboard just updates the IP in its line. If DHCP reservations become possible, they stop this happening (the "For IT" line onboard prints has what the network admin needs).
+The marker file on the Pi says which rig it is, so onboard keeps its name and just updates the IP in your list. The same command adds an onboarded rig to the list on a new computer. If DHCP reservations become possible, they stop this happening (the "For IT" line onboard prints has what the network admin needs).
 
 ## Rename a rig
 
-Names are tied to the serial number, so onboard refuses to give a known Pi a second name. To rename `npec-rig-04` to `npec-rig-07`:
+When a rig moves to another chamber, give it that chamber's name:
 
-1. Delete the `npec-rig-04:` line from `inventory/local.yml`.
-2. `make onboard NAME=npec-rig-07 IP=<its IP>`.
-3. Relabel the case, and tell IT the new name.
+```sh
+make rename HOST=npec-rig-04 NAME=s8-standard
+```
+
+It checks the new name (lowercase letters, digits and hyphens, not used by another rig) and that the Pi answering is the right one (serial number), then shows the change and asks `y` before doing anything. It sets the Pi's hostname, restarts the app, updates `inventory/local.yml` and renames `inventory/host_vars/npec-rig-04.yml` if there is one, then runs a health check under the new name. Photos already on the rig stay where they are. No password is needed.
+
+Afterwards: relabel the case, tell IT the new name if there is a DHCP reservation, and if you use [make nfs](./11-nfs-shares.md), run it again for the new name and update the Mac's line.
+
+Onboard will not give a known Pi a second name; if you try, it prints the `make rename` line to use.
 
 A typo in Imager's hostname needs nothing of this: onboarding renames the Pi to `NAME` anyway.
 

@@ -9,7 +9,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Can I reach the rigs? | `make ping` |
 | Add a new Pi to the fleet | `make onboard IP=192.168.1.54` (name read from the Pi) |
 | Set or change a rig's name | `make onboard NAME=npec-rig-04 IP=192.168.1.54` |
-| A rig got a new IP | `make onboard IP=<new IP>` |
+| A rig got a new IP, or a new computer's list lacks it | `make onboard IP=<IP> UPDATE=yes` |
 | Turn off password SSH (later, not now) | `make harden-ssh HOST=npec-rig-04` |
 | Dry run of a deploy | `make deploy-check HOST=npec-rig-04` |
 | Deploy one rig / all rigs | `make deploy HOST=npec-rig-04` / `make deploy` |
@@ -20,6 +20,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Update the OS (3 at a time) | `make update-os` |
 | ... one at a time | `make update-os BATCH=1` |
 | Clean reboot | `make reboot HOST=npec-rig-04` |
+| Rename a rig (moved chamber) | `make rename HOST=npec-rig-04 NAME=s8-standard` |
 | Reach a rig from a new computer | `make add-key IP=<its IP>` (asks the rig password once) |
 | Shut down to unplug (camera swap, move) | `make poweroff HOST=npec-rig-04` |
 | After re-imaging a Pi | `make forget-host HOST=npec-rig-04` |

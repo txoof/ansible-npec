@@ -12,6 +12,9 @@ ansible_user: "{{ rig_user }}"
 npec_operator_key: "~/.ssh/npec_ed25519"
 # Your own list of rigs, written by make onboard. Never in git (.gitignore).
 npec_local_inventory: "{{ playbook_dir }}/../inventory/local.yml"
+# Left on the Pi by make onboard (and updated by make rename): says the Pi is an onboarded rig,
+# its name, when and by whom. Onboard reads it to spot a Pi that is already onboarded.
+npec_onboard_marker: /etc/npec-rig/onboarded.yml
 
 # --- Base system ---------------------------------------------------------------------------
 npec_timezone: Europe/Amsterdam
