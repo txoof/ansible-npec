@@ -28,6 +28,18 @@ ansible-playbook playbooks/update-app.yml [--limit npec-rig-01] [-e update_batch
 ```
 </details>
 
+## Pinned packages: `npec_apt_pins`
+
+Some packages are held at versions tested on `npec-rig-01`: the camera stack (libcamera, picamera2, rpicam-apps), the Hailo stack, and the kernel and firmware. They are `npec_apt_pins` in [`main.yml`](../inventory/group_vars/all/main.yml). `make deploy` writes them to `/etc/apt/preferences.d/npec-pins`. After that, `make update-os` upgrades everything else (security updates too) but leaves these alone. Arducam's libcamera (`npec_arducam_libcamera_version`) is held as well.
+
+To move a pinned package on:
+1. Change its version in `npec_apt_pins` (or delete the line).
+2. Run `make deploy HOST=npec-rig-01`, then `make update-os HOST=npec-rig-01`.
+3. Check `make health HOST=npec-rig-01`, and look at a snapshot.
+4. Then do the rest of the fleet.
+
+On a fresh SD card, deploy installs the pinned versions while the Raspberry Pi archive still lists them. The archive's package list names only the newest version, so after a new release a fresh rig gets the newer one. Check `apt-cache policy <package>` on the rig when that matters.
+
 ## How the OS update decides to reboot
 
 It reboots when `/var/run/reboot-required` exists **or** the newest installed kernel is not the one running. Raspberry Pi OS does not always write the flag file, so the kernel comparison catches the rest. `make health` reports the same check as `reboot_pending`.
@@ -38,7 +50,7 @@ It reboots when `/var/run/reboot-required` exists **or** the newest installed ke
 
 - **Roll back** to an older version: set `npec_rig_version: v1.1` (or a commit) and run `make update-app`.
 - **Try a version on one rig**: `make update-app HOST=npec-rig-01 ARGS="-e npec_rig_version=my-branch"`. Run plain `make update-app HOST=npec-rig-01` later to go back to what `main.yml` says.
-- **Pin the fleet** to a tested tag so nothing moves until you change the setting: `npec_rig_version: v1.2`.
+- **Pin the fleet** to a tested tag so nothing moves until you change the setting: `npec_rig_version: v1.2`. (It is pinned now to the commit tested on 2026-10-28.)
 
 The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then.
 

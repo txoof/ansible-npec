@@ -1,0 +1,81 @@
+---
+# ARDUCAM 64MP HAWKEYE ONLY (on when npec_camera_sensor is arducam_64mp).
+# Raspberry Pi's libcamera-ipa has no tuning file for this sensor (rpi/pisp/arducam_64mp.json),
+# so libcamera cannot open the camera even though the kernel finds it.
+# Docs: https://arducam-doc.pages.dev/Raspberry-Pi-Camera/Native-camera/64MP-Hawkeye
+# Arducam's libcamera build replaces the stock libcamera0.7 + libcamera-ipa (see
+# npec_arducam_libcamera_* in group_vars). The two depend on each other at the exact version,
+# so they are installed in one apt call, from .debs checked against their sha256.
+- name: "Arducam 64MP: Read the installed libcamera versions"
+  ansible.builtin.command: dpkg-query -W -f='${Package}=${Version}\n' {{ npec_arducam_libcamera_debs.keys() | join(' ') }}
+  register: camera_libcamera_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Arducam 64MP: Note which libcamera packages need Arducam's build"
+  ansible.builtin.set_fact:
+    camera_libcamera_missing: >-
+      {{ npec_arducam_libcamera_debs.keys()
+         | reject('in', camera_libcamera_installed.stdout_lines
+                        | map('regex_replace', '=' ~ (npec_arducam_libcamera_version | regex_escape) ~ '$', '')
+                        | list)
+         | list }}
+
+- name: "Arducam 64MP: Make the download folder for Arducam's libcamera"
+  ansible.builtin.file:
+    path: /var/cache/npec-arducam
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Arducam 64MP: Download Arducam's libcamera {{ npec_arducam_libcamera_version }}"
+  ansible.builtin.get_url:
+    url: "{{ npec_arducam_libcamera_url }}/{{ item.key }}_{{ npec_arducam_libcamera_version }}_arm64.deb"
+    dest: "/var/cache/npec-arducam/{{ item.key }}_{{ npec_arducam_libcamera_version }}_arm64.deb"
+    checksum: "{{ item.value }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ npec_arducam_libcamera_debs | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  # A dry run makes no folder to download into; the install below still shows it would run.
+  when: camera_libcamera_missing | length > 0 and not ansible_check_mode
+
+# Not the apt module: its deb: takes one file, and these two need each other in the same call.
+# --no-remove: if stock packages need a newer libcamera than this, stop instead of removing them.
+- name: "Arducam 64MP: Install Arducam's libcamera {{ npec_arducam_libcamera_version }}"  # noqa: command-instead-of-module
+  ansible.builtin.command: >-
+    apt-get install -y --no-remove --allow-downgrades --allow-change-held-packages
+    {% for name in npec_arducam_libcamera_debs %}
+    /var/cache/npec-arducam/{{ name }}_{{ npec_arducam_libcamera_version }}_arm64.deb
+    {% endfor %}
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  changed_when: true
+  when: camera_libcamera_missing | length > 0
+  notify: Restart npec-rig
+
+- name: "Arducam 64MP: Hold Arducam's libcamera so update-os keeps it"
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ npec_arducam_libcamera_debs.keys() | list }}"
+
+- name: "Arducam 64MP: check the tuning file is installed"
+  ansible.builtin.stat:
+    path: /usr/share/libcamera/ipa/rpi/pisp/arducam_64mp.json
+  register: camera_arducam_tuning
+  when: not ansible_check_mode or camera_libcamera_missing | length == 0
+
+- name: "Arducam 64MP: stop if the tuning file is missing"
+  ansible.builtin.assert:
+    that: camera_arducam_tuning.stat.exists
+    fail_msg: >-
+      /usr/share/libcamera/ipa/rpi/pisp/arducam_64mp.json is missing after installing Arducam's
+      libcamera {{ npec_arducam_libcamera_version }}. The camera cannot work without it.
+      Check dpkg -L libcamera-ipa on the rig.
+    quiet: true
+  when: camera_arducam_tuning is not skipped

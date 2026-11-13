@@ -53,7 +53,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 
 .DEFAULT_GOAL := help
 .PHONY: help check-ansible ensure-key setup onboard imager-key add-key ping harden-ssh deploy deploy-check health \
-	health-api health-system update-os update-app reboot forget-host lint
+	health-api health-system update-os update-app reboot poweroff nfs nfs-remove imgview forget-host lint
 
 help: ## Show this list
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
@@ -126,6 +126,21 @@ update-app: check-ansible ## Update the rig app to npec_rig_version (default mai
 reboot: check-ansible ## Stop the app cleanly and reboot
 	$(call CONFIRM_FLEET,reboot)
 	$(PLAY) $(BATCH_ARG) playbooks/reboot.yml
+
+poweroff: check-ansible ## Stop the app cleanly and shut down, to unplug the rig (needs HOST= or IP=)
+	$(NEED_TARGET)
+	$(PLAY) playbooks/poweroff.yml
+
+nfs: check-ansible ## Share the rig's home with the Mac over NFS; prints the Mac's auto_nfs line
+	$(NEED_TARGET)
+	$(PLAY) playbooks/nfs.yml
+
+nfs-remove: check-ansible ## Remove the NFS share from the rig
+	$(NEED_TARGET)
+	$(PLAY) playbooks/nfs.yml -e npec_nfs_state=absent
+
+imgview: check-ansible ## The one scratch viewer on the controller (testpi-02:8001, ~/scratch); never on a rig
+	$(ANSIBLE_PLAYBOOK) -i 'testpi-02,' -c local playbooks/imgview.yml $(ARGS)
 
 forget-host: ## Forget a rig's old SSH host key after re-imaging (HOST= or IP=)
 	$(NEED_TARGET)

@@ -14,7 +14,7 @@ ansible-playbook playbooks/health.yml [--limit npec-rig-01] [--tags system|api]
 ```
 </details>
 
-Health only **reads**: it changes nothing (the recap always says `changed=0`) and it never runs `rpicam-hello` or `cam-check.sh` (the camera belongs to the running app). It never stops early either: every rig is checked, then you get a summary.
+Health only **reads**: it changes nothing (the recap always says `changed=0`) and it never runs `rpicam-hello` or `cam-check.sh` (the camera belongs to the running app). It finds the camera in the kernel's device list, then asks the app for one snapshot. That opens the camera through the app, but nothing is saved. It never stops early either: every rig is checked, then you get a summary.
 
 ## Reading the output
 
@@ -47,7 +47,12 @@ npec-rig-04      UNREACHABLE could not connect or a check crashed (see above)
 | `service` | `npec-rig.service` state | FAIL if not `active` | `make deploy HOST=...`; logs: `journalctl -u npec-rig -n 100` on the rig. |
 | `app_commit` / `app_upstream` | Commit running on the rig / newest commit of `npec_rig_version` on GitHub | WARN if they differ | `make update-app` ([08](./08-updates.md)). `unknown` upstream means the rig could not reach GitHub. |
 | `hailo` | Hailo firmware version from `hailortcli fw-control identify`; `none fitted` (lspci finds no Hailo board); `absent` (board found, but it does not answer); `disabled` (`npec_hailo_enabled: false`) | never | `absent`: `make deploy`, then reboot. `none fitted` on a rig that has a board: power off, reseat it, power on. |
-| `camera_state` | From `GET /camera/health`: `ok`, `restarting`, `failed_to_reopen` | `restarting` = WARN, `failed_to_reopen` = FAIL | Wait a minute and re-check; if it stays, `make reboot HOST=...`. |
+| `cameras` | Camera sensors the kernel found (`npec_camera_sensor`, e.g. `arducam_64mp`), or `none` | WARN if `none`. Then `snapshot`, `camera_state` and `reboot_needed` are not judged | Power off, check the camera and its ribbon cable, boot, then `make health HOST=...`. |
+| camera source | The app's environment (`systemctl show npec-rig`) | FAIL if `NPEC_RIG_REPLAY_PHOTOS` or `NPEC_RIG_SYNTHETIC_CAMERA` is set: the app then replays saved photos or makes up frames, and every other camera check passes without a camera | Remove the test-bench drop-in (`systemctl cat npec-rig` shows where it is), then `sudo systemctl daemon-reload && sudo systemctl restart npec-rig`. |
+| libcamera support | A libcamera tuning file for the sensor (`/usr/share/libcamera/ipa/rpi/*/<sensor>.json`) | FAIL if a camera was found but there is none | The stock libcamera cannot drive the Arducam 64MP: `make deploy HOST=...` installs Arducam's build ([10](./10-troubleshooting.md)). |
+| `camera_id` | `rig_camera_id` from the rig's `inventory/host_vars/<rig>.yml`: the label on its camera (`SN002`) | never | Update it when you swap a camera. |
+| `snapshot` | One JPEG asked from the app (`GET /snapshot.jpg`), its size | FAIL if a camera was found but no JPEG came back | Look at `camera_state`; restart the app with `make update-app HOST=...` or reboot. |
+| `camera_state` | From `GET /camera/health`, asked after the snapshot: `ok`, `restarting`, `failed_to_reopen` | `restarting` = WARN, `failed_to_reopen` = FAIL | Wait a minute and re-check; if it stays, `make reboot HOST=...`. |
 | `reboot_needed` | The app says the camera is stuck and only a reboot helps | FAIL if `true` | `make reboot HOST=...` |
 | `last_good_photo_utc` | Time of the last good photo (UTC) | - | Compare with the experiment's schedule. |
 | `restarts_24h` | Camera restarts in the last 24 h | WARN at 3 (`npec_health_restarts_warn`) | Check the camera cable; see the app's camera event log. |

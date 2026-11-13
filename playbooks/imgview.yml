@@ -1,0 +1,9 @@
+---
+# The one scratch viewer, on the controller only (roles/imgview, docs/12-scratch-viewer.md):
+#   make imgview
+# Runs on testpi-02 with a local connection (AGENTS.md, *On the controller*). Never on a rig.
+- name: Scratch viewer on the controller
+  hosts: testpi-02
+  become: true
+  roles:
+    - imgview

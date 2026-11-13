@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 # Your own list of rigs, written by make onboard. Stays on this computer.
 inventory/local.yml
+# Per-rig settings, kept on your computer like local.yml. testpi-02 (the controller) stays in git.
+inventory/host_vars/*
+!inventory/host_vars/testpi-02.yml

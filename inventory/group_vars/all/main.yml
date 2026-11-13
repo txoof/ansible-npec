@@ -1,6 +1,6 @@
 ---
 # Every setting the playbooks use, in one place. Each applies to all rigs.
-# To change one rig only, create inventory/host_vars/<rig-name>.yml with the same key.
+# To change one rig only, put the same key in inventory/host_vars/<rig-name>.yml (local, not in git).
 
 # --- Who and how Ansible connects ----------------------------------------------------------
 # The user you created in Raspberry Pi Imager. The app runs as this user too.
@@ -39,18 +39,45 @@ npec_camera_overlay: "arducam-64mp,cam0"
 # How to fit the camera and its cable. Shown by make health when no camera is found.
 npec_camera_install_doc: "https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation"
 
-# --- Camera: Arducam 64MP Hawkeye only (roles/camera/tasks/arducam64.yml) ---------------------
-# Raspberry Pi's libcamera cannot open this sensor (no tuning file). Arducam's build can.
-# Set false for any other camera; then Raspberry Pi's libcamera is used.
-npec_camera_arducam64: true
-# From Arducam's GitHub release, as their install_pivariety_pkgs.sh picks for Trixie arm64.
-# To upgrade: set the new version and each file's sha256sum, then make deploy.
-npec_arducam64_release_url: "https://github.com/ArduCAM/Arducam-Pivariety-V4L2-Driver/releases/download/libcamera-v0.0.5"
-npec_arducam64_version: "0.7.2+rpt20261010-2"
-npec_arducam64_debs:
-  libcamera0.7: ba32a81c5f336d2c6da32885914e351084e9586e2264c8c10bb70ef58b051423
-  libcamera-ipa: ac279cebfe88a966141cfddb397bb0d3dc59d13ef75b463fce3197d20593ec76
-npec_arducam64_cache: /var/cache/npec-arducam64
+# The sensor's kernel driver name, which health looks for to count cameras
+# ("arducam-64mp" -> "arducam_64mp"). Set it by hand if the overlay is named differently.
+npec_camera_sensor: "{{ npec_camera_overlay.split(',')[0] | replace('-', '_') }}"
+# The stock Raspberry Pi libcamera has no support for the Arducam 64MP ("Could not create camera
+# helper for arducam_64mp"). For that camera, deploy installs Arducam's build of libcamera0.7 and
+# libcamera-ipa instead and holds them, so update-os cannot swap the stock build back in.
+# The stock python3-libcamera and rpicam-apps work with it.
+npec_arducam_libcamera_enabled: "{{ npec_camera_sensor == 'arducam_64mp' }}"
+# To move to a newer build: pick it from Arducam's list (libcamera_trixie_links.txt in
+# https://github.com/ArduCAM/Arducam-Pivariety-V4L2-Driver/releases/tag/install_script),
+# set the version, replace both checksums (sha256sum of each .deb), then make deploy.
+# Needed when a fresh deploy fails because stock python3-libcamera wants a newer libcamera0.7.
+npec_arducam_libcamera_version: "0.7.2+rpt20261010-2"
+npec_arducam_libcamera_url: "https://github.com/ArduCAM/Arducam-Pivariety-V4L2-Driver/releases/download/libcamera-v0.0.5"
+npec_arducam_libcamera_debs:
+  libcamera0.7: "sha256:ba32a81c5f336d2c6da32885914e351084e9586e2264c8c10bb70ef58b051423"
+  libcamera-ipa: "sha256:ac279cebfe88a966141cfddb397bb0d3dc59d13ef75b463fce3197d20593ec76"
+
+# --- Pinned package versions -------------------------------------------------------------
+# Held at the versions tested on npec-rig-01 (2026-10-28): the camera stack, the Hailo stack,
+# and the kernel and firmware (the camera and Hailo drivers live there). Written to
+# /etc/apt/preferences.d/npec-pins, so update-os leaves them alone and a fresh deploy installs
+# these versions while the Raspberry Pi archive still lists them (otherwise the newest; check
+# with make health). Other packages, security updates included, still update.
+# To update one: change or delete its line, make deploy, then make update-os on npec-rig-01 first.
+# Keys are apt package names; a "*" matches many ("rpicam-apps*").
+npec_apt_pins:
+  python3-libcamera: "0.7.2+rpt20261009-1"
+  python3-picamera2: "0.3.38-1"
+  "rpicam-apps*": "1.14.0-1"
+  librpicam-app1: "1.14.0-1"
+  "libpisp*": "1.7.0-1"
+  "h10-hailort*": "5.1.1"
+  python3-h10-hailort: "5.1.1-1"
+  hailo-h10-all: "5.1.1"
+  hailo-tappas-core: "5.1.0"
+  python3-hailo-tappas: "5.1.0"
+  "linux-image-*": "1:6.18.50-1+rpt1"
+  raspi-firmware: "1:1.20260915-1"
 
 # --- Hailo AI accelerator ------------------------------------------------------------------
 # Detected per rig with lspci (roles/hailo/tasks/detect.yml): a rig with a Hailo board gets the
@@ -68,13 +95,35 @@ npec_hailo_pcie_gen3: false
 # The app repo is public, so the rigs clone it over HTTPS without any key.
 npec_rig_repo_url: "https://github.com/txoof/npec-camera-rig.git"
 # Branch, tag or commit to run. To roll back, set a tag or commit here and run make update-app.
-npec_rig_version: main
+# Pinned 2026-10-28 to the merge of app #321 (red leaf on the development rig), tested on
+# npec-rig-01 as its branch. Back to "main" (or a newer commit) when you want updates again,
+# then make update-app.
+npec_rig_version: 4e2f1b776eb61e988dd8b28f5d83cb63e1208302
 npec_rig_dir: "/home/{{ rig_user }}/npec_camera_rig"
 npec_rig_data_dir: /var/lib/npec-rig
 npec_rig_port: 8000
 # Extra environment for the service, e.g. {NPEC_RIG_SYNTHETIC_CAMERA: "1"}.
 # Leave empty: the app's defaults already point at /var/lib/npec-rig.
 npec_rig_env: {}
+
+# --- NFS shares for the Mac (make nfs, docs/11-nfs-shares.md) --------------------------------
+# Single addresses that may mount the shares, never a subnet. 100.87.112.37 is
+# aarons-macbook-air on Tailscale; the Mac mounts the rigs by their Tailscale names.
+npec_nfs_clients:
+  - 100.87.112.37
+# Users whose home directories are exported.
+npec_nfs_homes:
+  - "{{ rig_user }}"
+# absent removes the export (the NFS server package stays).
+npec_nfs_state: present
+npec_nfs_exports_file: /etc/exports.d/npec-home.exports
+# The Mac mounts each share from the direct map /etc/auto_nfs ("/- auto_nfs" in /etc/auto_master)
+# at <root>/<rig name>. Options: soft with short timeouts, so Finder gives up quickly when a
+# rig is offline instead of hanging; noowners, so files show as the Mac user, not uid 1000.
+npec_nfs_mac_mount_root: /Users/aaronciuffo/mnt
+# The folder name under npec_nfs_mac_mount_root. Set per Pi in host_vars (npec-rig-01: dev).
+npec_nfs_mac_name: "{{ inventory_hostname }}"
+npec_nfs_mac_options: vers=3,rw,soft,intr,timeo=20,retrans=3,nosuid,locallocks,noowners
 
 # --- Reboots and updates -------------------------------------------------------------------
 # May a playbook reboot a rig when config.txt or the kernel changed? If false it only says so.

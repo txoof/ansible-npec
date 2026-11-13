@@ -1,4 +1,34 @@
 ---
+# A camera the kernel has found shows up as a V4L2 sub-device named after its driver
+# ("arducam_64mp 10-001a"; the lens motor is a separate "dw9807 ..." entry). Read from sysfs,
+# so the camera itself, which belongs to the app, is never opened here.
+- name: Look for the camera sensor
+  ansible.builtin.shell:
+    cmd: cat /sys/class/video4linux/v4l-subdev*/name 2>/dev/null || true
+  register: health_sensor
+  changed_when: false
+  failed_when: false
+
+- name: Count the cameras
+  ansible.builtin.set_fact:
+    health_cameras: >-
+      {{ health_sensor.stdout_lines | default([])
+         | select('match', (npec_camera_sensor | regex_escape) ~ ' ') | list }}
+
+# The app opens the camera on the first frame asked for, and until then /camera/health says ok
+# (npec-camera-rig#252). So ask for one frame first. It is only sent back, never saved.
+# 503 also means "camera not open yet", e.g. right after update-app restarted the app: retry.
+- name: Ask the app for one snapshot
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ npec_rig_port }}/snapshot.jpg"
+    timeout: 60
+  register: health_snapshot
+  until: health_snapshot.status | default(-1) != 503
+  retries: 3
+  delay: 10
+  failed_when: false
+  when: health_cameras | length > 0
+
 # Asked from the rig itself, so this tests the app, not the network.
 - name: Ask the app for camera health
   ansible.builtin.uri:
@@ -18,13 +48,53 @@
   register: health_root
   failed_when: false
 
+# A test-bench drop-in can make the app replay saved photos or make up frames; every check above
+# then passes without a camera. Read the service's environment, drop-ins included.
+- name: Read the app's environment
+  ansible.builtin.systemd_service:
+    name: npec-rig
+  register: health_app_env
+  failed_when: false
+
+# libcamera needs a tuning file for the sensor; the stock build has none for the Arducam 64MP.
+- name: Look for libcamera support for the camera
+  ansible.builtin.shell:
+    cmd: ls /usr/share/libcamera/ipa/rpi/*/{{ npec_camera_sensor | quote }}.json 2>/dev/null || true
+  register: health_tuning
+  changed_when: false
+  failed_when: false
+  when: health_cameras | length > 0
+
+- name: Judge the camera source
+  vars:
+    health_fake: "{{ health_app_env.status.Environment | default('') | regex_findall('NPEC_RIG_(?:REPLAY_PHOTOS|SYNTHETIC_CAMERA)=\\S*') }}"
+  ansible.builtin.set_fact:
+    health_fail: >-
+      {{ health_fail
+         + (['app is not using the camera (' ~ health_fake | join(' ') ~ '): remove the drop-in that sets it '
+             ~ '(systemctl cat npec-rig), then sudo systemctl daemon-reload && sudo systemctl restart npec-rig']
+            if health_fake else [])
+         + (['libcamera has no support for ' ~ npec_camera_sensor ~ ': make deploy HOST=' ~ inventory_hostname]
+            if health_cameras | length > 0 and not health_tuning.stdout | default('') else []) }}
+
+# With no camera, the camera rules below would only repeat that, so they make way for one WARN.
 - name: Judge the camera health
   vars:
     health_cam: "{{ health_api.json | default({}) }}"
     health_state: "{{ health_cam.state | default('no answer') }}"
+    health_has_camera: "{{ health_cameras | length > 0 }}"
+    health_snap_ok: >-
+      {{ health_snapshot.status | default(-1) == 200
+         and health_snapshot.content_type | default('') is match('image/jpeg')
+         and health_snapshot.content_length | default(0) | int > 0 }}
   ansible.builtin.set_fact:
     health_info: >-
       {{ health_info | combine({
+           'cameras': health_cameras | map('regex_replace', ' .*$', '') | join(', ') or 'none',
+           'camera_id': rig_camera_id | default('not recorded'),
+           'snapshot': 'skipped (no camera)' if not health_has_camera
+                       else ('ok, ' ~ (health_snapshot.content_length | int // 1024) ~ ' KB' if health_snap_ok
+                             else 'HTTP ' ~ health_snapshot.status | default('?')),
            'camera_state': health_state,
            'reboot_needed': health_cam.reboot_needed | default('?'),
            'last_good_photo_utc': health_cam.last_good_photo_utc | default(None) or 'none yet',
@@ -34,14 +104,18 @@
       {{ health_fail
          + (['API not answering on port ' ~ npec_rig_port ~ ' (' ~ (health_api.msg | default('?')) ~ ')']
             if health_api.status | default(-1) != 200 else [])
-         + (['camera failed to reopen'] if health_state == 'failed_to_reopen' else [])
+         + (['camera failed to reopen'] if health_has_camera and health_state == 'failed_to_reopen' else [])
+         + (['no snapshot from the app (HTTP ' ~ health_snapshot.status | default('?') ~ ')']
+            if health_has_camera and not health_snap_ok and health_api.status | default(-1) == 200
+               and health_state != 'failed_to_reopen' else [])
          + (['camera says the rig needs a reboot: make reboot HOST=' ~ inventory_hostname]
-            if health_cam.reboot_needed | default(false) | bool else []) }}
+            if health_has_camera and health_cam.reboot_needed | default(false) | bool else []) }}
     health_warn: >-
       {{ health_warn
-         + (['camera is restarting'] if health_state == 'restarting' else [])
-         + (['no camera found: turn the Pi off, check the camera cable (cam0), turn it on, then make health HOST='
-             ~ inventory_hostname ~ '. Cable: ' ~ npec_camera_install_doc] if health_state == 'no_camera' else [])
+         + (['no camera found (no ' ~ npec_camera_sensor ~ ' sensor): power off, attach the camera, '
+             ~ 'boot, then make health HOST=' ~ inventory_hostname ~ '. Cable: ' ~ npec_camera_install_doc]
+            if not health_has_camera else [])
+         + (['camera is restarting'] if health_has_camera and health_state == 'restarting' else [])
          + (['photos flagged: ' ~ (health_cam.photos_flagged_reason | default('?'))]
             if health_cam.photos_flagged | default(false) | bool else [])
          + (['camera restarted ' ~ health_cam.restarts_24h ~ 'x in 24 h']

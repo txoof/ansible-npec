@@ -46,6 +46,7 @@ make <target> [HOST=npec-rig-01 | IP=192.168.1.50] [BATCH=1] [ARGS="--check --di
 - [06 Deploy the app](docs/06-deploy-the-app.md)
 - [07 Health checks](docs/07-health-checks.md)
 - [08 Updates](docs/08-updates.md)
+- [11 NFS shares](docs/11-nfs-shares.md): a rig's home folder on your Mac
 - [09 Adding or replacing a Pi](docs/09-adding-replacing-a-pi.md)
 - [10 Troubleshooting](docs/10-troubleshooting.md)
 - [Cheatsheet](docs/cheatsheet.md)
