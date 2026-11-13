@@ -1,0 +1,47 @@
+---
+# Write the onboard marker file (npec_onboard_marker) on the Pi. Used by onboard.yml and rename.yml.
+# Keeps first_onboarded_utc from an existing file. Needs become.
+# Set marker_event to say what happened: "onboard" or "rename from <old name>".
+- name: Read the existing marker file
+  ansible.builtin.slurp:
+    src: "{{ npec_onboard_marker }}"
+  register: marker_old_raw
+  failed_when: false
+
+- name: Find the ansible-npec version on this computer
+  ansible.builtin.command: git -C "{{ playbook_dir }}/.." rev-parse --short HEAD
+  register: marker_commit
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  delegate_to: localhost
+  become: false
+
+- name: Make the folder for the marker file
+  ansible.builtin.file:
+    path: "{{ npec_onboard_marker | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the marker file {{ npec_onboard_marker }}
+  vars:
+    marker_old: "{{ (marker_old_raw.content | b64decode | from_yaml) if marker_old_raw.content is defined else {} }}"
+    marker_now: "{{ now(utc=true, fmt='%Y-%m-%d %H:%M UTC') }}"
+  ansible.builtin.copy:
+    dest: "{{ npec_onboard_marker }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # This Pi is an onboarded NPEC rig. Written by ansible-npec (make onboard / make rename);
+      # do not edit. make onboard reads it to recognise a Pi that is already onboarded.
+      name: {{ inventory_hostname }}
+      serial: "{{ rig_serial_seen }}"
+      first_onboarded_utc: "{{ marker_old.first_onboarded_utc | default(marker_now) }}"
+      last_onboarded_utc: "{{ marker_now }}"
+      last_onboarded_by: "{{ lookup('env', 'USER') }}@{{ lookup('pipe', 'hostname -s') }}"
+      last_event: "{{ marker_event }}"
+      last_ip: "{{ ansible_host }}"
+      ansible_npec_commit: "{{ marker_commit.stdout | default('unknown', true) }}"

@@ -1,0 +1,164 @@
+---
+# Give a rig a new name, for example when it moves to another chamber:
+#   make rename HOST=npec-rig-02 NAME=d5-daylight
+# The rig is already onboarded: no IP and no password needed. It asks once before changing anything.
+# Changes: the Pi's hostname, its line in inventory/local.yml, inventory/host_vars/<name>.yml if
+# there is one, and restarts the app (it reads the hostname when it starts).
+# Photos already on the rig (/var/lib/npec-rig) are left as they are.
+# Add RENAME=yes to answer the question in advance (for runs without a terminal).
+- name: Check the old and new names
+  hosts: localhost
+  gather_facts: false
+  vars:
+    # Same rule as onboard.yml: lowercase letters, digits and hyphens, no hyphen at either end.
+    rename_pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+    rename_reserved: [raspberrypi, localhost, all, ungrouped, rigs]
+  tasks:
+    - name: Check HOST= and NAME= were given
+      ansible.builtin.assert:
+        that:
+          - rig_old | default('') | length > 0
+          - rig_new | default('') | length > 0
+        fail_msg: "Usage: make rename HOST=<current name> NAME=<new name>, for example make rename HOST=npec-rig-02 NAME=d5-daylight"
+        quiet: true
+
+    - name: Check the rig is in your list
+      ansible.builtin.assert:
+        that: rig_old in groups['rigs'] | default([])
+        fail_msg: >-
+          {{ rig_old }} is not in your inventory/local.yml. Your rigs: {{ groups['rigs'] | default([]) | join(', ') or 'none' }}.
+          A Pi that was never onboarded needs make onboard IP=<its IP> NAME={{ rig_new }} instead.
+        quiet: true
+
+    - name: Check the new name can be a rig name
+      ansible.builtin.assert:
+        that:
+          - rig_new is match(rename_pattern)
+          - rig_new not in rename_reserved
+        fail_msg: >-
+          "{{ rig_new }}" cannot be a rig name. Name the rig after its chamber, using lowercase
+          letters, digits and hyphens only, for example: make rename HOST={{ rig_old }} NAME=s8-standard
+        quiet: true
+
+    - name: Check no other rig has the new name
+      ansible.builtin.assert:
+        that: rig_new not in groups['all']
+        fail_msg: >-
+          {{ rig_new }} is already a rig in your inventory/local.yml (serial
+          {{ hostvars[rig_new].rig_serial | default('?') }}). Pick another name.
+        quiet: true
+
+    - name: Remember the rig under its new name for the rest of this run
+      ansible.builtin.add_host:
+        name: "{{ rig_new }}"
+        groups: rename_target
+        ansible_host: "{{ hostvars[rig_old].ansible_host }}"
+        rig_serial: "{{ hostvars[rig_old].rig_serial | default('') }}"
+        rename_from: "{{ rig_old }}"
+      changed_when: false
+
+- name: Check it is the right Pi, and ask
+  hosts: rename_target
+  gather_facts: false
+  tasks:
+    - name: Read the Pi's serial number
+      ansible.builtin.import_tasks: ../roles/health/tasks/read_identity.yml
+
+    - name: Check the Pi at this address is {{ rename_from }}
+      ansible.builtin.assert:
+        that: rig_serial_seen == rig_serial
+        fail_msg: >-
+          The Pi at {{ ansible_host }} is serial {{ rig_serial_seen or '?' }}, but {{ rename_from }} is
+          serial {{ rig_serial or '?' }}. Its IP probably changed: find it and run
+          make onboard IP=<its IP> first (docs/09). Nothing was changed.
+        quiet: true
+
+    - name: Ask before renaming
+      ansible.builtin.pause:
+        prompt: |-
+
+          Rename {{ rename_from }} to {{ inventory_hostname }}?
+            Pi at {{ ansible_host }}, serial {{ rig_serial_seen }}
+            The app restarts (about a minute without photos). Photos on the rig are kept.
+          Type y and Enter to rename, anything else to stop
+      register: rename_answer
+      when: rename_confirm | default('') | lower != 'yes'
+
+    - name: Stop unless the answer was y
+      ansible.builtin.assert:
+        that: >-
+          rename_confirm | default('') | lower == 'yes'
+          or rename_answer.user_input | default('') | trim | lower in ['y', 'yes']
+        fail_msg: >-
+          Not renamed: nothing was changed. (No terminal to answer in? Add RENAME=yes:
+          make rename HOST={{ rename_from }} NAME={{ inventory_hostname }} RENAME=yes)
+        quiet: true
+
+- name: Rename the Pi
+  hosts: rename_target
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Set the hostname
+      ansible.builtin.import_role:
+        name: base
+        tasks_from: hostname
+
+    - name: Update the onboard marker file on the Pi
+      ansible.builtin.import_role:
+        name: base
+        tasks_from: marker
+      vars:
+        marker_event: "rename from {{ rename_from }}"
+
+    - name: Restart the app, so it reports the new name
+      ansible.builtin.systemd_service:
+        name: npec-rig
+        state: restarted
+
+    - name: Replace the rig's line in inventory/local.yml
+      ansible.builtin.replace:
+        path: "{{ npec_local_inventory }}"
+        regexp: '^(\s+){{ rename_from | regex_escape }}:'
+        replace: '\1{{ inventory_hostname }}:'
+        validate: ansible-inventory -i %s --list
+      delegate_to: localhost
+      become: false
+
+    - name: Look for the rig's own settings file
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../inventory/host_vars/{{ rename_from }}.yml"
+      register: rename_host_vars
+      delegate_to: localhost
+      become: false
+
+    - name: Rename its settings file to {{ inventory_hostname }}.yml
+      ansible.builtin.command:
+        argv:
+          - mv
+          - "{{ playbook_dir }}/../inventory/host_vars/{{ rename_from }}.yml"
+          - "{{ playbook_dir }}/../inventory/host_vars/{{ inventory_hostname }}.yml"
+        creates: "{{ playbook_dir }}/../inventory/host_vars/{{ inventory_hostname }}.yml"
+      when: rename_host_vars.stat.exists
+      delegate_to: localhost
+      become: false
+
+    - name: Read the new rig list
+      ansible.builtin.meta: refresh_inventory
+
+- name: Health check under the new name
+  ansible.builtin.import_playbook: health.yml
+  vars:
+    target_hosts: "{{ rig_new }}"
+
+- name: What else to do
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Next steps
+      ansible.builtin.debug:
+        msg:
+          - "Renamed {{ rig_old }} to {{ rig_new }}. From now on: make health HOST={{ rig_new }}"
+          - "Relabel the case with {{ rig_new }}."
+          - "If IT has a DHCP reservation for this Pi, tell them the new name (same MAC and IP)."
+          - "If you share it with make nfs: make nfs HOST={{ rig_new }}, then update the Mac's /etc/auto_nfs line (docs/11)."

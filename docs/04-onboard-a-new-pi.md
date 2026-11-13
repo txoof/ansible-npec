@@ -6,7 +6,7 @@ Before you start: the Pi has booted for at least 3-5 minutes ([03](./03-flash-sd
 
 ## 1. Pick a name
 
-Rig names are `npec-rig-` plus two digits: `npec-rig-01`, `npec-rig-02`, and so on. You gave the Pi its name in Imager (hostname, [03](./03-flash-sd-card.md#3-hostname)), and onboard reads it from the Pi. For a new Pi, take the next number not used yet. If the name is missing or wrong, onboard stops and suggests the next free one from your `inventory/local.yml`.
+You choose the rig's name. Name it after the chamber it goes in, for example `s8-standard`. Lowercase letters, digits and hyphens only. You gave the Pi its name in Imager (hostname, [03](./03-flash-sd-card.md#3-hostname)), and onboard reads it from the Pi. If the Pi still has Imager's default `raspberrypi`, or the name has capitals or other characters, onboard stops and says so; run it again with `NAME=<rig name>`.
 
 **Write the name on the rig's case** (label or marker) so everyone can match the box to the name.
 
@@ -49,7 +49,7 @@ ok: [npec-rig-01] =>
 
 Onboard wrote the rig into `inventory/local.yml`, your own list of rigs. It stays on this computer: it is never in git, so there is nothing to commit, and `git pull` never touches it. Each operator has their own list. If it is lost, run `make onboard NAME=... IP=...` again for each rig.
 
-**Optional, if you can: a fixed address.** Rigs get their IP from the network (DHCP). Leases usually last a long time, but an IP can change, for example after a rig has been off for a while. If it does, `make health` shows the rig as `UNREACHABLE` or `WRONG PI`, and you fix it by running onboard again with the new IP ([how](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). A DHCP reservation from whoever runs the network stops IPs changing at all. The "For IT" line has exactly what they need. Keep a list of those lines for later.
+**Optional, if you can: a fixed address.** Rigs get their IP from the network (DHCP). Leases usually last a long time, but an IP can change, for example after a rig has been off for a while. If it does, `make health` shows the rig as `UNREACHABLE` or `WRONG PI`, and you fix it with `make onboard IP=<new IP> UPDATE=yes` ([how](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). A DHCP reservation from whoever runs the network stops IPs changing at all. The "For IT" line has exactly what they need. Keep a list of those lines for later.
 
 Then deploy the app: [06](./06-deploy-the-app.md).
 
@@ -70,15 +70,18 @@ On **your computer**:
 
 ## How it keeps the fleet list clean
 
-Every Pi 5 has a **serial number** burned into the board. Onboarding reads it and stores it next to the name, plus both network (MAC) addresses for IT:
+Onboard leaves a **marker file** on the Pi, `/etc/npec-rig/onboarded.yml`: its name, serial number, when it was first and last onboarded, from which computer, its IP and the ansible-npec version. A Pi with that file is an onboarded rig, whichever computer did it (`cat /etc/npec-rig/onboarded.yml` on the Pi shows it). Re-imaging the SD card erases it, so a re-imaged Pi counts as new.
+
+Every Pi 5 also has a **serial number** burned into the board. Onboarding stores it in your `inventory/local.yml` next to the name, plus both network (MAC) addresses:
 
 | Situation | What onboard does |
 |---|---|
-| New Pi, new name | adds it |
-| Same Pi, same name again (re-imaged, or its IP changed) | updates its line, e.g. the new IP |
-| Same Pi under a **different** name | **refuses**: "This Pi (serial ...) is already in the fleet as npec-rig-03" |
+| New Pi (no marker file) | onboards it and prints `ONBOARDED: <name>` with its serial, MACs and IP |
+| Re-imaged Pi that your list has under another name | onboards it under the new name and replaces the old line |
+| Pi that is **already onboarded** (has the marker file) | **stops**: "ALREADY ONBOARDED: this Pi is the rig npec-rig-03. Nothing was changed.", with its history and the command for each case: `make rename` (moved chamber), `UPDATE=yes` (list missing or old IP), or re-image to start over |
+| Already onboarded, with `UPDATE=yes` | updates your list (e.g. the new IP) and the marker file; never renames |
 | Name already belongs to a **different** Pi | **refuses**: "npec-rig-01 is already a different Pi" |
-| Name not like `npec-rig-NN` | **refuses** |
+| Name with capitals or characters other than letters, digits and hyphens, or `raspberrypi` | **refuses** |
 | Another rig was listed at this IP | goes ahead, and warns that the other rig's address probably changed |
 
 `make health` uses the same serial: if a rig's IP ever starts answering as a **different** Pi, its line says `FAIL  WRONG PI`, so Ansible never quietly works on the wrong rig.

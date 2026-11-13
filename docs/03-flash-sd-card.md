@@ -25,9 +25,9 @@ Next comes **Customisation**. Fill in every step below. These settings are what 
 
 ## 3. Hostname
 
-Type the name the rig will have, `npec-rig-NN`, where `NN` is its two-digit number: `npec-rig-01`, `npec-rig-02`, ..., `npec-rig-15`. Use only lowercase letters, digits and hyphens.
+Type the name the rig will have. You choose it: name it after the chamber it goes in, for example `s8-standard` or `s15-standard`. Use only lowercase letters, digits and hyphens (no spaces, no hyphen at the start or end, at most 63 characters). Do not keep Imager's default `raspberrypi`.
 
-This is the rig's name from now on: `make onboard` reads it from the Pi. A typo is not a problem: onboard stops, says the name it expected, and you run it again with `NAME=npec-rig-NN`, which renames the Pi ([04](./04-onboard-a-new-pi.md)).
+This is the rig's name from now on: `make onboard` reads it from the Pi. A typo is not a problem: onboard stops, says why, and you run it again with `NAME=<rig name>`, which renames the Pi ([04](./04-onboard-a-new-pi.md)).
 
 ## 4. Localisation
 
