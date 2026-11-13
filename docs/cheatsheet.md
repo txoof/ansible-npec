@@ -20,7 +20,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Update the OS (3 at a time) | `make update-os` |
 | ... one at a time | `make update-os BATCH=1` |
 | Clean reboot | `make reboot HOST=npec-rig-04` |
-| Rename a rig (moved chamber) | `make rename HOST=npec-rig-02 NAME=d5-daylight` |
+| Rename a rig (moved chamber) | `make rename HOST=npec-rig-04 NAME=s8-standard` |
 | Reach a rig from a new computer | `make add-key IP=<its IP>` (asks the rig password once) |
 | Shut down to unplug (camera swap, move) | `make poweroff HOST=npec-rig-04` |
 | After re-imaging a Pi | `make forget-host HOST=npec-rig-04` |

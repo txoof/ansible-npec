@@ -22,7 +22,7 @@ Where the initial setup of this repo stopped, and how to pick it up again. Delet
 - Rigs keep **both** password SSH (for people) and key SSH (for Ansible). `harden-ssh` exists but is not part of setup.
 - Imager: choose **Use password authentication** under Remote Access. Imager may pre-select public-key, and then the card accepts only that key.
 - A rig's identity is its **board serial**. Both MACs are recorded for a future DHCP reservation.
-- **DHCP reservations are optional.** They aren't available right now (ask the supervisor). If an IP changes, run `make onboard NAME=<same name> IP=<new IP>`.
+- **DHCP:** the server only serves MACs on its list, so a Pi's MAC must be registered before first boot. IPs can be recycled when a Pi is repurposed or moved. If a rig's IP changes, run `make onboard IP=<new IP> UPDATE=yes` (since 2026-11-13).
 - After onboarding, cloud-init is disabled (`/etc/cloud/cloud-init.disabled`). Otherwise it resets the hostname and `/etc/hosts` at every boot from its cached first-boot data.
 - Deviations from PLAN.md:
   - `GET /` returns 307, not 302.
@@ -94,9 +94,18 @@ task. It replaces the hand-started viewers on 8001 (root `~/scratch/sam297`, who
 - **Left as it is** (user's choice, 2026-10-29):
   - `ac-testing`, production. It has hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
 
-## The three Pis (fixed 2026-10-29)
+## Rig names, rename and the onboard marker (2026-11-13)
+
+- Rig names are chosen by the user and match the chamber the rig goes in: lowercase letters, digits and hyphens (docs/03, docs/04). `npec-rig-NN` names are still valid.
+- The rig list (`inventory/local.yml`) and per-rig settings (`inventory/host_vars/<rig>.yml`) live only on the operator's computer, so rig names and chamber assignments are not in this repo.
+- Onboard leaves `/etc/npec-rig/onboarded.yml` on the Pi and stops on a Pi that has it (`make rename`, `UPDATE=yes`, or re-image).
+- **Testing rig** (no Hailo, Arducam 64MP fitted, serial `224f5570afd450d3`, 10.248.49.137): onboarded, deployed, second deploy `changed=0`, health OK apart from disk 87% full (data in `/home/pi`). Renamed with `make rename` (tested by the user, works); its name is in the local list only.
+- Not tested yet: a re-imaged Pi listed under an old name, and the fresh SD card run (Resume checklist step 6).
+
+## The Pis (fixed 2026-10-29, testing rig added 2026-11-13)
 
 - **development:** `npec-rig-01`, in the inventory.
+- **testing:** the testing rig above, in the inventory. Safe for deploy, update and reboot tests.
 - **production:** `ac-testing` (10.248.49.131, Tailscale 100.99.221.85), by hand. Its app answers on port 8000 but runs as a plain `python3` process, not `npec-rig.service`, so `health.yml` (over SSH now, not `-c local`) always reports `FAIL npec-rig service is inactive; not onboarded`. Checked 2026-10-29, `changed=0`.
 - **controller:** `testpi-02` (10.248.49.97, Tailscale 100.96.104.67), this Pi, where the repo runs. Earlier notes called the control node `ac-testing`; that is no longer true.
 

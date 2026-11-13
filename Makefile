@@ -98,7 +98,7 @@ add-key: ensure-key ## Reach a rig this computer has never logged in to (asks it
 	@[ -n "$(IP)" ] || { echo "Usage: make add-key IP=10.248.49.102"; exit 1; }
 	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
 
-rename: check-ansible ## Give a rig a new name (it moved chamber): make rename HOST=npec-rig-02 NAME=d5-daylight
+rename: check-ansible ## Give a rig a new name (it moved chamber): make rename HOST=npec-rig-04 NAME=s8-standard
 	@[ -n "$(HOST)" ] && [ -n "$(NAME)" ] || { echo "Usage: make rename HOST=<current name> NAME=<new name>"; exit 1; }
 	$(ANSIBLE_PLAYBOOK) playbooks/rename.yml -e rig_old=$(HOST) -e rig_new=$(NAME) $(if $(RENAME),-e rename_confirm=$(RENAME)) $(ARGS)
 

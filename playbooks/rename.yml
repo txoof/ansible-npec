@@ -1,6 +1,6 @@
 ---
 # Give a rig a new name, for example when it moves to another chamber:
-#   make rename HOST=npec-rig-02 NAME=d5-daylight
+#   make rename HOST=npec-rig-04 NAME=s8-standard
 # The rig is already onboarded: no IP and no password needed. It asks once before changing anything.
 # Changes: the Pi's hostname, its line in inventory/local.yml, inventory/host_vars/<name>.yml if
 # there is one, and restarts the app (it reads the hostname when it starts).
@@ -19,7 +19,7 @@
         that:
           - rig_old | default('') | length > 0
           - rig_new | default('') | length > 0
-        fail_msg: "Usage: make rename HOST=<current name> NAME=<new name>, for example make rename HOST=npec-rig-02 NAME=d5-daylight"
+        fail_msg: "Usage: make rename HOST=<current name> NAME=<new name>, for example make rename HOST=npec-rig-04 NAME=s8-standard"
         quiet: true
 
     - name: Check the rig is in your list
