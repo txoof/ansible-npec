@@ -1,0 +1,112 @@
+---
+# The camera software, installed from exact files (npec_camera_debs in group_vars), so every rig
+# gets the versions tested on the development rig, even after Raspberry Pi's package list moves on.
+#
+# ARDUCAM 64MP HAWKEYE (npec_arducam_libcamera_enabled): Raspberry Pi's libcamera-ipa has no tuning
+# file for this sensor (rpi/pisp/arducam_64mp.json), so libcamera cannot open the camera even
+# though the kernel finds it. Arducam's build of libcamera0.7 and libcamera-ipa replaces it.
+# Docs: https://arducam-doc.pages.dev/Raspberry-Pi-Camera/Native-camera/64MP-Hawkeye
+#
+# Everything goes in one apt call: these packages depend on each other at exact versions.
+# Then they are held, so update-os keeps them.
+- name: List the camera packages and their files
+  vars:
+    camera_arducam:
+      libcamera0.7:
+        url: "{{ npec_arducam_libcamera_url }}/libcamera0.7_{{ npec_arducam_libcamera_version }}_arm64.deb"
+        version: "{{ npec_arducam_libcamera_version }}"
+        sha256: "{{ npec_arducam_libcamera_debs['libcamera0.7'] | regex_replace('^sha256:', '') }}"
+      libcamera-ipa:
+        url: "{{ npec_arducam_libcamera_url }}/libcamera-ipa_{{ npec_arducam_libcamera_version }}_arm64.deb"
+        version: "{{ npec_arducam_libcamera_version }}"
+        sha256: "{{ npec_arducam_libcamera_debs['libcamera-ipa'] | regex_replace('^sha256:', '') }}"
+  ansible.builtin.set_fact:
+    camera_debs: >-
+      {{ npec_camera_debs
+         | combine(camera_arducam if npec_arducam_libcamera_enabled | bool else npec_camera_debs_stock_libcamera) }}
+
+- name: Give each package its download address
+  ansible.builtin.set_fact:
+    camera_debs: >-
+      {{ camera_debs | combine({item.key: item.value | combine({
+           'url': item.value.url if item.value.url is defined else npec_camera_pool ~ '/' ~ item.value.file})}) }}
+  loop: "{{ camera_debs | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Read the installed camera package versions
+  ansible.builtin.command:
+    argv: "{{ ['dpkg-query', '-W', '-f=${Package}=${Version}\\n'] + (camera_debs.keys() | list) }}"
+  register: camera_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Note which camera packages are not at the tested version
+  ansible.builtin.set_fact:
+    camera_missing: >-
+      {{ camera_debs.keys() | zip(camera_debs.values() | map(attribute='version'))
+         | map('join', '=') | reject('in', camera_installed.stdout_lines)
+         | map('regex_replace', '=.*$', '') | list }}
+
+- name: Make the download folder for the camera packages
+  ansible.builtin.file:
+    path: /var/cache/npec-camera
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  check_mode: false   # an empty folder is harmless; without it make deploy-check fails below
+  when: camera_missing | length > 0
+
+- name: Download the camera packages (checksum checked)
+  ansible.builtin.get_url:
+    url: "{{ item.value.url }}"
+    dest: "/var/cache/npec-camera/{{ item.value.url | basename }}"
+    checksum: "sha256:{{ item.value.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ camera_debs | dict2items }}"
+  loop_control:
+    label: "{{ item.key }} {{ item.value.version }}"
+  when: camera_missing | length > 0
+
+# Not the apt module: its deb: takes one file, and these need each other in the same call.
+# --no-remove: if other installed packages need newer versions than these, stop instead of
+# removing them.
+- name: Install the camera packages  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    argv: >-
+      {{ ['apt-get', 'install', '-y', '--no-remove', '--allow-downgrades', '--allow-change-held-packages']
+         + (camera_debs.values() | map(attribute='url') | map('basename')
+            | map('regex_replace', '^', '/var/cache/npec-camera/') | list) }}
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  changed_when: true
+  when: camera_missing | length > 0
+  notify: Restart npec-rig
+
+- name: Hold the camera packages so update-os keeps them
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ camera_debs.keys() | list }}"
+
+- name: "Arducam 64MP: check the tuning file is installed"
+  ansible.builtin.stat:
+    path: /usr/share/libcamera/ipa/rpi/pisp/arducam_64mp.json
+  register: camera_arducam_tuning
+  when:
+    - npec_arducam_libcamera_enabled | bool
+    - not ansible_check_mode or camera_missing | length == 0
+
+- name: "Arducam 64MP: stop if the tuning file is missing"
+  ansible.builtin.assert:
+    that: camera_arducam_tuning.stat.exists
+    fail_msg: >-
+      /usr/share/libcamera/ipa/rpi/pisp/arducam_64mp.json is missing after installing Arducam's
+      libcamera {{ npec_arducam_libcamera_version }}. The camera cannot work without it.
+      Check dpkg -L libcamera-ipa on the rig.
+    quiet: true
+  when: camera_arducam_tuning is not skipped

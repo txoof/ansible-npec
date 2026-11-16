@@ -34,7 +34,7 @@ The rigs download the app from <https://github.com/txoof/npec-camera-rig> over H
 ## "Could not create camera helper for arducam_64mp" / health: "libcamera has no support for arducam_64mp"
 The stock Raspberry Pi libcamera has no support for the Arducam 64MP. `make deploy` installs Arducam's build of `libcamera0.7` and `libcamera-ipa` and holds them (`apt-mark showhold` on the rig lists both), so `update-os` keeps them. The version and checksums are `npec_arducam_libcamera_*` in [`main.yml`](../inventory/group_vars/all/main.yml).
 
-If `make deploy` fails while installing `python3-libcamera` or `rpicam-apps`, because they want a newer `libcamera0.7` than Arducam's, Raspberry Pi has released a newer libcamera. Move to Arducam's matching build: the steps are in the comment above `npec_arducam_libcamera_version`.
+The rest of the camera software comes from exact files (`npec_camera_debs`), so a newer Raspberry Pi release cannot break a fresh install. If `make deploy` fails at "Install the camera packages" with unmet dependencies, another installed package needs newer camera packages than the tested ones: move `npec_camera_debs` and Arducam's build on together ([08](./08-updates.md)), on the development rig first. If it fails at "Download the camera packages", a file is gone from Raspberry Pi's pool or its checksum changed.
 
 ## health: "app is not using the camera (NPEC_RIG_REPLAY_PHOTOS=...)"
 A test-bench drop-in makes the app replay saved photos (or, with `NPEC_RIG_SYNTHETIC_CAMERA`, make up frames). Those photos are not from this chamber. `systemctl cat npec-rig` on the rig shows the file. Remove it, then run `sudo systemctl daemon-reload && sudo systemctl restart npec-rig`.
