@@ -132,7 +132,7 @@
       delegate_to: localhost
       become: false
 
-    - name: Rename its settings file to {{ inventory_hostname }}.yml
+    - name: Rename its settings file to the new name
       ansible.builtin.command:
         argv:
           - mv

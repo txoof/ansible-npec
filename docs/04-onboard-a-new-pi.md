@@ -77,11 +77,11 @@ Every Pi 5 also has a **serial number** burned into the board. Onboarding stores
 | Situation | What onboard does |
 |---|---|
 | New Pi (no marker file) | onboards it and prints `ONBOARDED: <name>` with its serial, MACs and IP |
-| Re-imaged Pi that your list has under another name | onboards it under the new name and replaces the old line |
+| Re-imaged Pi that your list has under another name (Imager pre-filled an old hostname, or `NAME=` differs) | **asks** `WHICH NAME?`: type `1` (keep the name in your list) or `2` (use the new one), or the name itself; anything else stops. `ANSWER=1` / `ANSWER=2` answers in advance |
 | Pi that is **already onboarded** (has the marker file) | **stops**: "ALREADY ONBOARDED: this Pi is the rig npec-rig-03. Nothing was changed.", with its history and the command for each case: `make rename` (moved chamber), `UPDATE=yes` (list missing or old IP), or re-image to start over |
 | Already onboarded, with `UPDATE=yes` | updates your list (e.g. the new IP) and the marker file; never renames |
 | Name already belongs to a **different** Pi | **refuses**: "npec-rig-01 is already a different Pi" |
-| Name with capitals or characters other than letters, digits and hyphens, or `raspberrypi` | **refuses** |
+| Name with capitals or characters other than letters, digits and hyphens, or `raspberrypi` or `pi` | **refuses** |
 | Another rig was listed at this IP | goes ahead, and warns that the other rig's address probably changed |
 
 `make health` uses the same serial: if a rig's IP ever starts answering as a **different** Pi, its line says `FAIL  WRONG PI`, so Ansible never quietly works on the wrong rig.

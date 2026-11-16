@@ -44,7 +44,7 @@
     # Lowercase only: the network ignores case but Ansible does not (S8 and s8 would be two rigs).
     onboard_pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
     # Not a rig name: Imager's default, and names Ansible already uses.
-    onboard_reserved: [raspberrypi, localhost, all, ungrouped, rigs]
+    onboard_reserved: [raspberrypi, pi, localhost, all, ungrouped, rigs]
   tasks:
     - name: Read the Pi's hostname
       ansible.builtin.command: hostname
@@ -77,7 +77,7 @@
         onboard_marker: >-
           {{ (onboard_marker_raw.content | b64decode | from_yaml)
              if onboard_marker_raw.content is defined else {} }}
-        onboard_listed_as: "{{ (onboard_in_list + ['']) | first }}"
+        onboard_listed_as: "{{ onboard_in_list[0] if onboard_in_list | length > 0 else '' }}"
         onboard_update: "{{ onboard_update_flag | default('') | lower == 'yes' }}"
 
     - name: Stop, this Pi is already onboarded
@@ -90,7 +90,8 @@
           ======================================================================
             Pi at {{ rig_ip }}, serial {{ rig_serial_seen }}
             First onboarded {{ onboard_marker.first_onboarded_utc | default('?') }}
-            Last change {{ onboard_marker.last_onboarded_utc | default('?') }} ({{ onboard_marker.last_event | default('?') }}) by {{ onboard_marker.last_onboarded_by | default('?') }}
+            Last change {{ onboard_marker.last_onboarded_utc | default('?') }} ({{ onboard_marker.last_event | default('?') }})
+              by {{ onboard_marker.last_onboarded_by | default('?') }}
             {{ ('In your list as ' ~ onboard_listed_as ~ ' at ' ~ hostvars[onboard_listed_as].ansible_host | default('?'))
                if onboard_listed_as else 'Not in your list (inventory/local.yml) on this computer.' }}
 
@@ -138,8 +139,77 @@
         - onboard_marker.name is not defined
         - onboard_update
 
-    # No marker, but your list has this serial under another name: the card was re-imaged and the
-    # Pi is being set up again (often for another chamber). Its old line is replaced.
+    # No marker, but your list has this serial under another name: the card was re-imaged, and
+    # its hostname (or NAME=) differs from the name you knew. Often a mistake (Imager pre-fills the
+    # last hostname used), so ask. ANSWER=1 or ANSWER=2 answers in advance.
+    - name: Note which of the two names can be a rig name
+      ansible.builtin.set_fact:
+        onboard_old_ok: "{{ onboard_listed_as is match(onboard_pattern) and onboard_listed_as not in onboard_reserved }}"
+        onboard_new_ok: "{{ onboard_name is match(onboard_pattern) and onboard_name not in onboard_reserved }}"
+      when: onboard_listed_as not in ['', onboard_name]
+
+    - name: Ask which name to use
+      ansible.builtin.pause:
+        prompt: |-
+
+          ======================================================================
+            WHICH NAME? Your list has this Pi (serial {{ rig_serial_seen }}) as {{ onboard_listed_as }}.
+            {{ ('You typed NAME=' ~ rig_name) if rig_name | default('', true)
+               else ('The SD card calls it ' ~ onboard_name ~ ' (the hostname set in Imager)') }}.
+          ======================================================================
+          {% if onboard_old_ok | bool %}
+            1) keep {{ onboard_listed_as }} (the Pi is renamed to it)
+          {% else %}
+            ("{{ onboard_listed_as }}" cannot be a rig name, so keeping it is not offered.)
+          {% endif %}
+          {% if onboard_new_ok | bool %}
+            2) use {{ onboard_name }} (your list is changed)
+          {% else %}
+            ("{{ onboard_name }}" cannot be a rig name, so it is not offered.)
+          {% endif %}
+          {% if not onboard_old_ok | bool and not onboard_new_ok | bool %}
+            Neither name can be used: stop now and run make onboard IP={{ rig_ip }} NAME=<chamber name>.
+          {% endif %}
+          Type the number (or the name) and Enter; anything else stops
+      register: onboard_which
+      when:
+        - onboard_listed_as not in ['', onboard_name]
+        - onboard_answer | default('') == ''
+
+    - name: Act on the answer
+      vars:
+        # 1 or 2, or the name itself.
+        onboard_typed: "{{ onboard_answer | default('', true) or (onboard_which.user_input | default('') | trim) }}"
+        onboard_choice: >-
+          {{ '1' if onboard_typed == onboard_listed_as else '2' if onboard_typed == onboard_name else onboard_typed }}
+      when: onboard_listed_as not in ['', onboard_name]
+      block:
+        - name: Stop unless 1 or 2 was chosen
+          ansible.builtin.fail:
+            msg: |-
+
+              ======================================================================
+                NOT ONBOARDED: no name chosen. Nothing was changed.
+              ======================================================================
+                Your list has this Pi as {{ onboard_listed_as }};
+                {{ ('you typed NAME=' ~ rig_name) if rig_name | default('', true) else ('the SD card calls it ' ~ onboard_name) }}.
+              {% if onboard_old_ok | bool %}
+                Keep {{ onboard_listed_as }}:  make onboard IP={{ rig_ip }} ANSWER=1
+              {% endif %}
+              {% if onboard_new_ok | bool %}
+                Use {{ onboard_name }}:  make onboard IP={{ rig_ip }}{{ (' NAME=' ~ rig_name) if rig_name | default('', true) else '' }} ANSWER=2
+              {% endif %}
+                Another name:  make onboard IP={{ rig_ip }} NAME=<chamber name>   (lowercase letters, digits, hyphens)
+          when: >-
+            not ((onboard_choice == '1' and onboard_old_ok | bool)
+                 or (onboard_choice == '2' and onboard_new_ok | bool))
+
+        - name: Keep the name from your list
+          ansible.builtin.set_fact:
+            onboard_name: "{{ onboard_listed_as }}"
+            onboard_kept_list_name: true
+          when: onboard_choice == '1'
+
     - name: Note the old entry this Pi replaces
       ansible.builtin.set_fact:
         onboard_replaces: "{{ onboard_listed_as if onboard_listed_as not in ['', onboard_name] else '' }}"
@@ -150,7 +220,7 @@
           - onboard_name is match(onboard_pattern)
           - onboard_name not in onboard_reserved
         fail_msg: >-
-          {{ ('"' ~ rig_name ~ '" cannot be a rig name.')
+          {{ ('"' ~ onboard_name ~ '" cannot be a rig name.')
              if rig_name | default('', true)
              else ('This Pi is called "' ~ onboard_name ~ '", which is not a rig name yet.') }}
           Name the rig after its chamber, using lowercase letters, digits and hyphens only (for
@@ -160,7 +230,11 @@
     - name: Say where the name came from
       ansible.builtin.debug:
         msg: >-
-          {{ ('Name from the Pi: ' ~ onboard_name)
+          {{ ('Name from your list (you chose to keep it): ' ~ onboard_name
+              ~ ((', the Pi will be renamed from ' ~ onboard_hostname.stdout | trim)
+                 if onboard_hostname.stdout | trim != onboard_name else ''))
+             if onboard_kept_list_name | default(false)
+             else ('Name from the Pi: ' ~ onboard_name)
              if not rig_name | default('', true)
              else ('Name from NAME=: ' ~ onboard_name
                    ~ ((', the Pi will be renamed from ' ~ onboard_hostname.stdout | trim)

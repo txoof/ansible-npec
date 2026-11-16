@@ -25,7 +25,7 @@ Next comes **Customisation**. Fill in every step below. These settings are what 
 
 ## 3. Hostname
 
-Type the name the rig will have. You choose it: name it after the chamber it goes in, for example `s8-standard` or `s15-standard`. Use only lowercase letters, digits and hyphens (no spaces, no hyphen at the start or end, at most 63 characters). Do not keep Imager's default `raspberrypi`.
+Type the name the rig will have. You choose it: name it after the chamber it goes in, for example `s8-standard` or `s15-standard`. Use only lowercase letters, digits and hyphens (no spaces, no hyphen at the start or end, at most 63 characters). Imager fills in the last hostname you used: check it every time. Do not use `raspberrypi` or `pi`.
 
 This is the rig's name from now on: `make onboard` reads it from the Pi. A typo is not a problem: onboard stops, says why, and you run it again with `NAME=<rig name>`, which renames the Pi ([04](./04-onboard-a-new-pi.md)).
 

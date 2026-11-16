@@ -53,6 +53,9 @@ Install make ([01](./01-control-node-mac.md), [02](./02-control-node-windows.md)
 ## ansible ignores ansible.cfg ("[WARNING]: Ansible is being run in a world writable directory")
 You are on WSL under `/mnt/c/...`. Clone the repo into your Linux home (`~/ansible-npec`) instead ([02](./02-control-node-windows.md)).
 
+## onboard: "WHICH NAME?" or "NOT ONBOARDED: no name chosen"
+Your list knows this Pi (by its serial number) under another name than the SD card or `NAME=` gives. Usually Imager pre-filled an old hostname. Choose the name the rig should have; the message prints the commands (`ANSWER=1` keeps the list name, `ANSWER=2` takes the new one, or give another `NAME=`).
+
 ## onboard: "ALREADY ONBOARDED: this Pi is the rig npec-rig-03"
 The Pi has the onboard marker file, so it is set up already. The message lists what to do: `make rename` if it moved chamber, `make onboard IP=... UPDATE=yes` if your list is missing it or has an old IP, or re-image the card to start over as a new rig.
 

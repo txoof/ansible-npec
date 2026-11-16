@@ -87,7 +87,7 @@ onboard: check-ansible ## Add a Pi to the fleet: make onboard IP=10.248.49.102 [
 		echo "Usage: make onboard IP=10.248.49.102  [NAME=s8-standard]  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
 	@$(MAKE) --no-print-directory ensure-key
 	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
-	@$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) $(if $(UPDATE),-e onboard_update_flag=$(UPDATE)) -e rig_ip=$(IP) $(ARGS) \
+	@$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) $(if $(UPDATE),-e onboard_update_flag=$(UPDATE)) $(if $(ANSWER),-e onboard_answer=$(ANSWER)) -e rig_ip=$(IP) $(ARGS) \
 		|| { printf '\n\033[1;31m%s\033[0m\n\n' "ONBOARD STOPPED: $(IP) was not onboarded. The reason is in the red message above (look for 'fatal')."; exit 1; }
 
 imager-key: ensure-key ## Print your public key, for Imager's public-key option (docs/03, optional)

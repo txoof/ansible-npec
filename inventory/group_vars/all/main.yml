@@ -69,17 +69,44 @@ npec_arducam_libcamera_debs:
 # test on the development rig first (AGENTS.md), then make deploy.
 npec_camera_pool: "https://archive.raspberrypi.com/debian/pool/main"
 npec_camera_debs:
-  python3-libcamera: {file: libc/libcamera/python3-libcamera_0.7.2+rpt20261009-1_arm64.deb, version: "0.7.2+rpt20261009-1", sha256: 0283f7efcea0f2b422aeddc0fa17e970c376990c62169e025c9ce1be67b1b356}
-  python3-picamera2: {file: p/picamera2/python3-picamera2_0.3.38-1_all.deb, version: "0.3.38-1", sha256: ae40989ffa4a8399384052ef26ccf6ca57dadb6f7e71b428f46623814c3cd9ca}
-  libpisp1: {file: libp/libpisp/libpisp1_1.7.0-1_arm64.deb, version: "1.7.0-1", sha256: 8fa7ecd55730771249c243132a562f43477c513858de2e3b79eef04cbdefc8e1}
-  libpisp-common: {file: libp/libpisp/libpisp-common_1.7.0-1_all.deb, version: "1.7.0-1", sha256: d2a97e4e5c9cd182fb1878aefcacb2dee665c012024a046e976876102d0f76ab}
-  librpicam-app1: {file: r/rpicam-apps/librpicam-app1_1.14.0-1_arm64.deb, version: "1.14.0-1", sha256: 62ba4045acdc3ddeb447e883f5400df7f6e1ae6598360af5e9ed083468a330f5}
-  rpicam-apps-core: {file: r/rpicam-apps/rpicam-apps-core_1.14.0-1_arm64.deb, version: "1.14.0-1", sha256: b1e0ce988220c8be236823b61598b1149fb1d44734d114334e00f748b2b42650}
-  rpicam-apps-lite: {file: r/rpicam-apps/rpicam-apps-lite_1.14.0-1_all.deb, version: "1.14.0-1", sha256: 645119d411411215633e0754c16a9fd4dadc14406c22d450b90591eea9d02925}
+  python3-libcamera:
+    file: libc/libcamera/python3-libcamera_0.7.2+rpt20261009-1_arm64.deb
+    version: "0.7.2+rpt20261009-1"
+    sha256: 0283f7efcea0f2b422aeddc0fa17e970c376990c62169e025c9ce1be67b1b356
+  python3-picamera2:
+    file: p/picamera2/python3-picamera2_0.3.38-1_all.deb
+    version: "0.3.38-1"
+    sha256: ae40989ffa4a8399384052ef26ccf6ca57dadb6f7e71b428f46623814c3cd9ca
+  libpisp1:
+    file: libp/libpisp/libpisp1_1.7.0-1_arm64.deb
+    version: "1.7.0-1"
+    sha256: 8fa7ecd55730771249c243132a562f43477c513858de2e3b79eef04cbdefc8e1
+  libpisp-common:
+    file: libp/libpisp/libpisp-common_1.7.0-1_all.deb
+    version: "1.7.0-1"
+    sha256: d2a97e4e5c9cd182fb1878aefcacb2dee665c012024a046e976876102d0f76ab
+  librpicam-app1:
+    file: r/rpicam-apps/librpicam-app1_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: 62ba4045acdc3ddeb447e883f5400df7f6e1ae6598360af5e9ed083468a330f5
+  rpicam-apps-core:
+    file: r/rpicam-apps/rpicam-apps-core_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: b1e0ce988220c8be236823b61598b1149fb1d44734d114334e00f748b2b42650
+  rpicam-apps-lite:
+    file: r/rpicam-apps/rpicam-apps-lite_1.14.0-1_all.deb
+    version: "1.14.0-1"
+    sha256: 645119d411411215633e0754c16a9fd4dadc14406c22d450b90591eea9d02925
 # Raspberry Pi's own libcamera, used instead of Arducam's when npec_arducam_libcamera_enabled is false.
 npec_camera_debs_stock_libcamera:
-  libcamera0.7: {file: libc/libcamera/libcamera0.7_0.7.2+rpt20261009-1_arm64.deb, version: "0.7.2+rpt20261009-1", sha256: 371424b861f0a6611babab81561c66e7c8cb8160798fe31a2f011826673ff549}
-  libcamera-ipa: {file: libc/libcamera/libcamera-ipa_0.7.2+rpt20261009-1_arm64.deb, version: "0.7.2+rpt20261009-1", sha256: 0ee197e03669f755dc437d5a1784b10eb12369fad299f5ef87dbc1bbc43a386f}
+  libcamera0.7:
+    file: libc/libcamera/libcamera0.7_0.7.2+rpt20261009-1_arm64.deb
+    version: "0.7.2+rpt20261009-1"
+    sha256: 371424b861f0a6611babab81561c66e7c8cb8160798fe31a2f011826673ff549
+  libcamera-ipa:
+    file: libc/libcamera/libcamera-ipa_0.7.2+rpt20261009-1_arm64.deb
+    version: "0.7.2+rpt20261009-1"
+    sha256: 0ee197e03669f755dc437d5a1784b10eb12369fad299f5ef87dbc1bbc43a386f
 
 # --- Pinned package versions -------------------------------------------------------------
 # Held at the versions tested on npec-rig-01 (2026-10-28): the camera stack, the Hailo stack,
