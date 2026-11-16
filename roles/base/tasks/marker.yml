@@ -8,7 +8,8 @@
   register: marker_old_raw
   failed_when: false
 
-- name: Find the ansible-npec version on this computer
+# The git module clones and checks out; it cannot just read the current commit.
+- name: Find the ansible-npec version on this computer  # noqa: command-instead-of-module
   ansible.builtin.command: git -C "{{ playbook_dir }}/.." rev-parse --short HEAD
   register: marker_commit
   changed_when: false
