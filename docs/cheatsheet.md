@@ -16,7 +16,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Health of the fleet | `make health` |
 | Only API / only system | `make health-api` / `make health-system` |
 | Update the app | `make update-app` |
-| Roll back the app | set `npec_rig_version: <tag>` in `inventory/group_vars/all/main.yml`, then `make update-app` |
+| Roll back the app | set `npec_rig_version: <tag>` (default `latest`, the newest release) in `inventory/group_vars/all/main.yml`, then `make update-app` |
 | Update the OS (3 at a time) | `make update-os` |
 | ... one at a time | `make update-os BATCH=1` |
 | Clean reboot | `make reboot HOST=npec-rig-04` |

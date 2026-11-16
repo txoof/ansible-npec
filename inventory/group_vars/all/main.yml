@@ -118,11 +118,11 @@ npec_hailo_pcie_gen3: false
 # --- The rig app ---------------------------------------------------------------------------
 # The app repo is public, so the rigs clone it over HTTPS without any key.
 npec_rig_repo_url: "https://github.com/txoof/npec-camera-rig.git"
-# Branch, tag or commit to run. To roll back, set a tag or commit here and run make update-app.
-# Pinned 2026-10-28 to the merge of app #321 (red leaf on the development rig), tested on
-# npec-rig-01 as its branch. Back to "main" (or a newer commit) when you want updates again,
-# then make update-app.
-npec_rig_version: 4e2f1b776eb61e988dd8b28f5d83cb63e1208302
+# What the rigs run: "latest" (the newest release, vMAJOR.MINOR.PATCH), or a branch, tag or
+# commit. Each promotion to production is a release (txoof/npec-camera-rig#427), so "latest" is
+# the newest version approved for the chamber. To roll back, set an older tag (v0.1.0) here and
+# run make update-app. Was pinned to commit 4e2f1b7 from 2026-10-28 to 2026-11-16.
+npec_rig_version: latest
 npec_rig_dir: "/home/{{ rig_user }}/npec_camera_rig"
 npec_rig_data_dir: /var/lib/npec-rig
 npec_rig_port: 8000

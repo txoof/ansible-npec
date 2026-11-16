@@ -1,0 +1,5 @@
+set -o pipefail
+# The newest release tag (vMAJOR.MINOR.PATCH, no pre-releases) of the app repo, or nothing
+# when it has none. Fails when GitHub cannot be reached. roles/health/tasks/system.yml repeats it against origin.
+timeout 20 git ls-remote --tags --refs --sort=-v:refname {{ npec_rig_repo_url | quote }} 'v*' \
+  | sed 's#.*refs/tags/##' | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found = 1 }'

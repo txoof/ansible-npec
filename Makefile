@@ -125,7 +125,7 @@ update-os: check-ansible ## Upgrade Raspberry Pi OS in batches (BATCH=3), reboot
 	$(call CONFIRM_FLEET,update the OS on)
 	$(PLAY) $(BATCH_ARG) playbooks/update-os.yml
 
-update-app: check-ansible ## Update the rig app to npec_rig_version (default main), health check
+update-app: check-ansible ## Update the rig app to npec_rig_version (default latest release), health check
 	$(PLAY) $(BATCH_ARG) playbooks/update-app.yml
 
 reboot: check-ansible ## Stop the app cleanly and reboot

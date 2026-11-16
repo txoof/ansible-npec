@@ -48,11 +48,14 @@ It reboots when `/var/run/reboot-required` exists **or** the newest installed ke
 
 ## Which app version runs: `npec_rig_version`
 
-`npec_rig_version` in [`main.yml`](../inventory/group_vars/all/main.yml) says what the rigs run: a branch (`main`), a tag (`v1.2`) or a commit (`1659234`). `make update-app` moves every rig to it.
+`npec_rig_version` in [`main.yml`](../inventory/group_vars/all/main.yml) says what the rigs run: `latest` (the default), a branch (`main`), a tag (`v0.1.0`) or a commit (`1659234`). `make update-app` moves every rig to it.
 
-- **Roll back** to an older version: set `npec_rig_version: v1.1` (or a commit) and run `make update-app`.
+- **`latest`** is the newest release of the app: the highest `vMAJOR.MINOR.PATCH` tag on GitHub ([releases](https://github.com/txoof/npec-camera-rig/releases)). A release is made each time a version is promoted to production, so `latest` is the newest version approved for the chamber. A new rig installed with `make deploy` gets it, and `make update-app` moves a rig to it when a newer release appears.
+- **Roll back** to an older version: set `npec_rig_version: v0.1.0` (or a commit) and run `make update-app`.
 - **Try a version on one rig**: `make update-app HOST=npec-rig-01 ARGS="-e npec_rig_version=my-branch"`. Run plain `make update-app HOST=npec-rig-01` later to go back to what `main.yml` says.
-- **Pin the fleet** to a tested tag so nothing moves until you change the setting: `npec_rig_version: v1.2`. (It is pinned now to the commit tested on 2026-10-28.)
+- **Pin the fleet** to one release so nothing moves until you change the setting: `npec_rig_version: v0.1.0`.
+
+`make health` shows `app_release`: `v0.1.0` on a release, `v0.1.0-5-g1a2b3c4` on a commit 5 after it (commit `1a2b3c4`).
 
 The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then.
 
