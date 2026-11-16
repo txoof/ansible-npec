@@ -30,7 +30,9 @@ ansible-playbook playbooks/update-app.yml [--limit npec-rig-01] [-e update_batch
 
 ## Pinned packages: `npec_apt_pins`
 
-Some packages are held at versions tested on `npec-rig-01`: the camera stack (libcamera, picamera2, rpicam-apps), the Hailo stack, and the kernel and firmware. They are `npec_apt_pins` in [`main.yml`](../inventory/group_vars/all/main.yml). `make deploy` writes them to `/etc/apt/preferences.d/npec-pins`. After that, `make update-os` upgrades everything else (security updates too) but leaves these alone. Arducam's libcamera (`npec_arducam_libcamera_version`) is held as well.
+**The camera software** (libcamera, picamera2, libpisp, rpicam-apps) is installed from exact files at the versions tested on `npec-rig-01`: `npec_camera_debs` in [`main.yml`](../inventory/group_vars/all/main.yml), each with its SHA-256. Raspberry Pi's package list offers only the newest versions, so a pin alone stops working on a fresh card once Raspberry Pi moves on (that happened on 2026-11-04 with libcamera 0.8); the old files stay downloadable. Deploy installs them together with Arducam's libcamera and holds them. To move them on, replace the file names and checksums, then follow the steps below.
+
+Other packages are held at versions tested on `npec-rig-01`: the Hailo stack, and the kernel and firmware. They are `npec_apt_pins` in [`main.yml`](../inventory/group_vars/all/main.yml). `make deploy` writes them to `/etc/apt/preferences.d/npec-pins`. After that, `make update-os` upgrades everything else (security updates too) but leaves these alone. Arducam's libcamera (`npec_arducam_libcamera_version`) is held as well.
 
 To move a pinned package on:
 1. Change its version in `npec_apt_pins` (or delete the line).
