@@ -90,8 +90,16 @@
     cmd: |
       cd {{ npec_rig_dir }} || exit 1
       echo "deployed=$(git rev-parse HEAD)"
+      echo "release=$(git describe --tags --always --match 'v*' 2>/dev/null)"
+      ref='{{ npec_rig_version }}'
+      # "latest" is the newest release tag, as in roles/npec_rig/templates/latest-release.sh.j2.
+      if [ "$ref" = latest ]; then
+        ref=$(timeout 20 git ls-remote --tags --refs --sort=-v:refname origin 'v*' 2>/dev/null \
+          | sed 's#.*refs/tags/##' | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found = 1 }')
+        echo "ref=$ref"
+      fi
       # For an annotated tag, the "^{}" line is the commit it points at; prefer it.
-      echo "upstream=$(timeout 20 git ls-remote origin '{{ npec_rig_version }}' '{{ npec_rig_version }}^{}' 2>/dev/null \
+      echo "upstream=$(timeout 20 git ls-remote origin "$ref" "$ref^{}" 2>/dev/null \
         | sort -k2 | tail -n 1 | cut -f1)"
   register: health_git
   changed_when: false
@@ -101,14 +109,17 @@
   vars:
     health_deployed: "{{ (health_git.stdout | default('') | regex_search('deployed=(\\w+)', '\\1') or ['']) | first }}"
     health_upstream: "{{ (health_git.stdout | default('') | regex_search('upstream=(\\w+)', '\\1') or ['']) | first }}"
+    health_release: "{{ (health_git.stdout | default('') | regex_search('release=(\\S+)', '\\1') or ['']) | first }}"
+    health_ref: "{{ (health_git.stdout | default('') | regex_search('ref=(\\S*)', '\\1') or [npec_rig_version]) | first }}"
   ansible.builtin.set_fact:
     health_info: >-
       {{ health_info | combine({'app_commit': health_deployed[:7] if health_deployed else 'none',
+                                'app_release': health_release or 'none',
                                 'app_upstream': health_upstream[:7] if health_upstream else 'unknown'}) }}
     health_warn: >-
       {{ health_warn
          + (['app not deployed in ' ~ npec_rig_dir] if not health_deployed else [])
-         + (['app ' ~ health_deployed[:7] ~ ' is not ' ~ npec_rig_version ~ ' (' ~ health_upstream[:7] ~ '): make update-app']
+         + (['app ' ~ health_deployed[:7] ~ ' is not ' ~ npec_rig_version ~ ' (' ~ health_ref ~ ' ' ~ health_upstream[:7] ~ '): make update-app']
             if health_deployed and health_upstream and health_deployed != health_upstream
                and not health_deployed.startswith(npec_rig_version) else []) }}
 

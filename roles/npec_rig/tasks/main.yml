@@ -7,13 +7,34 @@
   become: true
   become_user: "{{ rig_user }}"
 
+# "latest" is the newest app release: the highest vMAJOR.MINOR.PATCH tag on GitHub. Each
+# promotion to production is a release (txoof/npec-camera-rig#427).
+- name: Find the newest app release
+  ansible.builtin.shell:
+    cmd: "{{ lookup('ansible.builtin.template', 'latest-release.sh.j2') }}"
+    executable: /bin/bash
+  register: npec_rig_latest
+  changed_when: false
+  check_mode: false
+  when: npec_rig_version == 'latest'
+
+- name: Stop if the app has no release
+  ansible.builtin.assert:
+    that: npec_rig_version != 'latest' or npec_rig_latest.stdout | length > 0
+    fail_msg: "npec_rig_version is latest, but {{ npec_rig_repo_url }} has no vMAJOR.MINOR.PATCH tag"
+    quiet: true
+
+- name: Settle the app version to check out
+  ansible.builtin.set_fact:
+    npec_rig_ref: "{{ npec_rig_latest.stdout if npec_rig_version == 'latest' else npec_rig_version }}"
+
 # site.yml clones once and then leaves the checkout alone (npec_rig_git_update: false);
 # update-app.yml sets it true to move to npec_rig_version.
-- name: Get the app code ({{ npec_rig_version }})
+- name: Get the app code ({{ npec_rig_ref }})
   ansible.builtin.git:
     repo: "{{ npec_rig_repo_url }}"
     dest: "{{ npec_rig_dir }}"
-    version: "{{ npec_rig_version }}"
+    version: "{{ npec_rig_ref }}"
     update: "{{ npec_rig_git_update | default(false) }}"
   become: true
   become_user: "{{ rig_user }}"

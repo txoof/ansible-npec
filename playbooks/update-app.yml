@@ -1,7 +1,7 @@
 ---
-# Move the app to npec_rig_version (branch, tag or commit; default main), reinstall only when
-# the code changed, restart, health check. Roll back: set npec_rig_version to an older tag or
-# commit (make update-app ARGS="-e npec_rig_version=v1.2"), see docs/08-updates.md.
+# Move the app to npec_rig_version (latest release by default, or a branch, tag or commit),
+# reinstall only when the code changed, restart, health check. Roll back: set npec_rig_version
+# to an older tag or commit (make update-app ARGS="-e npec_rig_version=v0.1.0"), docs/08-updates.md.
 - name: Target
   ansible.builtin.import_playbook: _target.yml
 
