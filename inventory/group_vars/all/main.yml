@@ -25,6 +25,7 @@ npec_journald_max_use: 200M
 # they are installed from exact files, see npec_camera_debs.
 npec_apt_packages:
   - python3-opencv
+  - ffmpeg            # the app's time lapse videos (npec-camera-rig #64)
   - fonts-dejavu-core
   - git
   - i2c-tools
