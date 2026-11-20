@@ -7,7 +7,8 @@ Installed on the controller by roles/imgview as the one scratch viewer for every
     python3 imgview.py [ROOT] [--port 8001]
 
 The front page lists the top-level folders of ROOT, newest first, and any loose files. Each
-folder's page, /<folder>/, shows every subfolder in it as one section, newest first. Any notes.txt,
+folder's page, /<folder>/, shows every subfolder in it as one section, newest first. Videos
+(.mp4, .webm) are shown as players beside the images. Any notes.txt,
 *.txt or *.json in a folder is shown above its images (the prompt, points, etc). A file is always
 at /<folder>/<file>.
 """
@@ -21,6 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 IMG = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+VID = {".mp4", ".webm"}
 TXT = {".txt", ".json", ".md", ".csv"}
 # Browser tab icon: a picture frame with a green leaf.
 ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
@@ -46,7 +48,7 @@ def folders(root):
     out = []
     for dirpath, _, files in os.walk(root):
         d = Path(dirpath)
-        imgs = sorted(f for f in files if Path(f).suffix.lower() in IMG)
+        imgs = sorted(f for f in files if Path(f).suffix.lower() in IMG | VID)
         txts = sorted(f for f in files if Path(f).suffix.lower() in TXT)
         if imgs or txts:
             out.append((d.stat().st_mtime, d, imgs, txts))
@@ -70,6 +72,12 @@ def sections(root, base):
                          f"<pre>{html.escape(body)}</pre></details>")
         parts.append('<div class="grid">')
         for f in imgs:
+            if Path(f).suffix.lower() in VID:
+                # Not inside the link: a tap on the controls would open the file instead.
+                parts.append(f'<figure><video controls loop muted preload="metadata" '
+                             f'src="/{url(f)}"></video><figcaption><a href="/{url(f)}" '
+                             f'target="_blank">{html.escape(f)}</a></figcaption></figure>')
+                continue
             parts.append(f'<figure><a href="/{url(f)}" target="_blank">'
                          f'<img loading="lazy" src="/{url(f)}"></a>'
                          f"<figcaption>{html.escape(f)}</figcaption></figure>")
@@ -84,7 +92,7 @@ def index(root):
         try:
             if not d.is_dir() or d.name.startswith("."):
                 continue
-            n = sum(1 for _, _, fs in os.walk(d) for f in fs if Path(f).suffix.lower() in IMG)
+            n = sum(1 for _, _, fs in os.walk(d) for f in fs if Path(f).suffix.lower() in IMG | VID)
             rows.append((stamp(d) or d.stat().st_mtime, d.name, n))
         except OSError:
             continue
@@ -115,7 +123,7 @@ def page(root, base=None):
 body{{font:15px system-ui,sans-serif;margin:16px;background:#111;color:#ddd}}
 h2{{font-size:16px;border-top:1px solid #444;padding-top:12px}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}}
-figure{{margin:0}} img{{width:100%;background:#222}}
+figure{{margin:0}} img,video{{width:100%;background:#222}}
 figcaption{{font-size:13px;color:#aaa}}
 pre{{background:#1b1b1b;padding:8px;white-space:pre-wrap;font-size:13px}}
 a{{color:#9cf}} #st{{color:#888;font-size:13px}}
@@ -155,6 +163,8 @@ class Handler(SimpleHTTPRequestHandler):
                 base = root
             data = json.dumps(stamp(base)).encode()
             ctype = "application/json"
+        elif self.headers.get("Range", "").startswith("bytes="):
+            return self.send_range(root, path)
         else:
             return super().do_GET()
         self.send_response(200)
@@ -163,6 +173,43 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def send_range(self, root, path):
+        """One byte range of a file (206), which Safari needs to play a video and browsers to seek."""
+        f = (root / urllib.parse.unquote(path).lstrip("/")).resolve()
+        if root not in f.parents or not f.is_file():
+            self.send_error(404)
+            return
+        size = f.stat().st_size
+        first, _, last = self.headers["Range"][6:].split(",")[0].strip().partition("-")
+        try:
+            if first:
+                start, end = int(first), int(last) if last else size - 1
+            else:
+                start, end = max(size - int(last), 0), size - 1
+        except ValueError:
+            return super().do_GET()
+        end = min(end, size - 1)
+        if start > end:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.end_headers()
+            return
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(str(f)))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        with f.open("rb") as fh:
+            fh.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = fh.read(min(left, 1 << 20))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")

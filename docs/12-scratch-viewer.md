@@ -7,7 +7,7 @@ One web page on the controller shows the pictures and notes that agents make for
   task or branch, for example `~/scratch/76-bands/`, and link them as
   `http://testpi-02:8001/76-bands/after-map.png`. No agent starts a viewer of its own.
 - **The front page** lists the folders, newest first, with how many images each holds. A folder's
-  page, `/<folder>/`, shows its images and its `.txt`, `.json`, `.md` and `.csv` notes, and reloads
+  page, `/<folder>/`, shows its images, its `.mp4` and `.webm` videos as players, and its `.txt`, `.json`, `.md` and `.csv` notes, and reloads
   by itself when a file in that folder changes.
 - **The service** is `imgview.service`, from `roles/imgview`: `files/imgview.py` (Python standard
   library only) installed in `/usr/local/lib/imgview`, running as `pi`, started at boot and again
