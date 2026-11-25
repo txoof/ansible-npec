@@ -15,11 +15,73 @@
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Install {{ hailo_package }}
-      ansible.builtin.apt:
-        name: "{{ hailo_package }}"
-        state: present
+    # The Hailo package needs rpicam-apps-hailo-postprocess, and Raspberry Pi's list now offers
+    # only a version that breaks the camera software. So the matching files (npec_hailo_debs)
+    # go in the same apt call, like roles/camera/tasks/camera_stack.yml.
+    - name: Read the installed versions of the Hailo packages
+      ansible.builtin.command:
+        argv: "{{ ['dpkg-query', '-W', '-f=${Package}=${Version} ${db:Status-Status}\\n', hailo_package]
+                  + (npec_hailo_debs.keys() | list) }}"
+      register: hailo_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # A line reads "name=version installed" when installed (held or not); anything else, or no
+    # line, means not installed.
+    - name: Note what the Hailo install still needs
+      ansible.builtin.set_fact:
+        hailo_debs_missing: >-
+          {{ npec_hailo_debs.keys() | zip(npec_hailo_debs.values() | map(attribute='version'))
+             | map('join', '=') | map('regex_replace', '$', ' installed')
+             | reject('in', hailo_installed.stdout_lines) | list }}
+        hailo_package_missing: >-
+          {{ hailo_installed.stdout_lines | select('match', hailo_package ~ '=\S+ installed$') | list | length == 0 }}
+
+    - name: Make the download folder for the Hailo packages
+      ansible.builtin.file:
+        path: /var/cache/npec-hailo
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      check_mode: false   # an empty folder is harmless; without it a check-mode run fails below
+      when: hailo_debs_missing | length > 0 or hailo_package_missing
+
+    - name: Download the rpicam-apps files the Hailo package needs (checksum checked)
+      ansible.builtin.get_url:
+        url: "{{ npec_camera_pool }}/{{ item.value.file }}"
+        dest: "/var/cache/npec-hailo/{{ item.value.file | basename }}"
+        checksum: "sha256:{{ item.value.sha256 }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ npec_hailo_debs | dict2items }}"
+      loop_control:
+        label: "{{ item.key }} {{ item.value.version }}"
+      when: hailo_debs_missing | length > 0 or hailo_package_missing
+
+    # Not the apt module: the files and the package must be solved in one call.
+    # --no-remove: stop rather than remove anything (the camera software above all).
+    - name: Install {{ hailo_package }} with the matching rpicam-apps files  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        argv: >-
+          {{ ['apt-get', 'install', '-y', '--no-remove', '--allow-downgrades', '--allow-change-held-packages']
+             + (npec_hailo_debs.values() | map(attribute='file') | map('basename')
+                | map('regex_replace', '^', '/var/cache/npec-hailo/') | list)
+             + [hailo_package] }}
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      changed_when: true
+      when: hailo_debs_missing | length > 0 or hailo_package_missing
       notify: Reboot rig
+
+    - name: Hold the rpicam-apps files so update-os keeps them
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: "{{ npec_hailo_debs.keys() | list }}"
+      when: not ansible_check_mode or hailo_debs_missing | length == 0
 
     - name: Set PCIe speed for the Hailo in config.txt
       ansible.builtin.blockinfile:
