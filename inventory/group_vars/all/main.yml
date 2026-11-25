@@ -108,6 +108,32 @@ npec_camera_debs_stock_libcamera:
     file: libc/libcamera/libcamera-ipa_0.7.2+rpt20261009-1_arm64.deb
     version: "0.7.2+rpt20261009-1"
     sha256: 0ee197e03669f755dc437d5a1784b10eb12369fad299f5ef87dbc1bbc43a386f
+# Installed with the Hailo package (roles/hailo), only on a rig with a Hailo board. hailo-all and
+# hailo-h10-all both need rpicam-apps-hailo-postprocess, and since 2026-11-04 Raspberry Pi's list
+# offers only 1.15, which needs libcamera 0.8 (it breaks the camera software above). These are
+# the 1.14 files that match it, from the same pool, installed in one apt call with the Hailo
+# package and held.
+npec_hailo_debs:
+  rpicam-apps:
+    file: r/rpicam-apps/rpicam-apps_1.14.0-1_all.deb
+    version: "1.14.0-1"
+    sha256: 7fab58c586d27cbd4e10287b9ca7b9337247dd37e1f2913cef220a98b607b304
+  rpicam-apps-encoder:
+    file: r/rpicam-apps/rpicam-apps-encoder_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: 82a68f422b6ead8cf27305d15eada20e83f0bc1f236d6c54279de0884bfa9e82
+  rpicam-apps-opencv-postprocess:
+    file: r/rpicam-apps/rpicam-apps-opencv-postprocess_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: 54098d3c56555244ae55b259360e1d0866635ae184550b6de1f972bd83c26f2e
+  rpicam-apps-preview:
+    file: r/rpicam-apps/rpicam-apps-preview_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: 8accfabe8863d65b7dc3c782ded7cf36553af7355befb30ab0b16ce7ebce3b52
+  rpicam-apps-hailo-postprocess:
+    file: r/rpicam-apps/rpicam-apps-hailo-postprocess_1.14.0-1_arm64.deb
+    version: "1.14.0-1"
+    sha256: ff4b2cfeac95956f3305d11df5b9de7265e72f85fd63c99572def4422b98a3bf
 
 # --- Pinned package versions -------------------------------------------------------------
 # Held at the versions tested on npec-rig-01 (2026-10-28): the camera stack, the Hailo stack,
