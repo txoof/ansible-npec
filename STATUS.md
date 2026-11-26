@@ -109,6 +109,14 @@ task. It replaces the hand-started viewers on 8001 (root `~/scratch/sam297`, who
 - **production:** `ac-testing` (10.248.49.131, Tailscale 100.99.221.85), by hand. Its app answers on port 8000 but runs as a plain `python3` process, not `npec-rig.service`, so `health.yml` (over SSH now, not `-c local`) always reports `FAIL npec-rig service is inactive; not onboarded`. Checked 2026-10-29, `changed=0`.
 - **controller:** `testpi-02` (10.248.49.97, Tailscale 100.96.104.67), this Pi, where the repo runs. Earlier notes called the control node `ac-testing`; that is no longer true.
 
+## Service file synced with the app (ansible-npec #16, 2026-11-26)
+
+- `roles/npec_rig/templates/npec-rig.service.j2` now matches the app's `deploy/npec-rig.service` (app commit 8698a7e): waits for `time-sync.target`, `Restart=always`, `TimeoutStopSec=150`, `StartLimitIntervalSec=0`. The role also installs the app's 120 s `limit.conf` for `systemd-time-wait-sync` and enables it. #3 (use the app's `install.sh` instead) stays open.
+- **Development, the Pi at 10.248.49.131:** deploy `changed=5`, second deploy `changed=0`, `systemd-analyze verify` OK. Reboot test: the time wait finished at 35.5 s and the app started right after it. No camera yet, so no snapshot.
+- **Development, `npec-rig-01`:** deployed with an experiment running (approved by the user, between photos): 16 s down, no photo missed. Second deploy `changed=0`, health OK apart from the app branch, two snapshots differ and show the chamber.
+- **Production, the Pi at 10.248.49.137:** by hand (approved by the user): the unit tested on development and `limit.conf` copied in, `daemon-reload`, `systemd-time-wait-sync` enabled. No restart: same app PID, the new settings show in `systemctl show`, the time wait applies from the next boot. Old unit kept in `~/npec-rig.service.before-ansible-npec-16` on the Pi. Snapshots live; health WARN only for throttling `0x80000`, as before.
+- These runs went from the Mac, not `testpi-02`: the controller's checkout has no `inventory/local.yml` and no `~/.ssh/npec_ed25519`.
+
 ## Rules
 
 `npec-rig-01` is **development**, `ac-testing` is **production**, and `testpi-02` is the **controller**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).

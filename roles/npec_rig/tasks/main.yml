@@ -84,6 +84,35 @@
     mode: "0644"
   notify: Restart npec-rig
 
+# The app starts after the network time (After/Wants time-sync.target in the service file).
+# That wait only works with systemd-time-wait-sync enabled, and the drop-in stops it after
+# 120 s so a rig with no network still starts the app. Nothing here restarts the app: the
+# wait only matters at boot. time-wait-limit.conf is kept byte-identical to the app's copy
+# (so a rig where the app's install.sh was run gets no change), which is why its last line
+# names install.sh.
+- name: Make the drop-in folder for systemd-time-wait-sync
+  ansible.builtin.file:
+    path: /etc/systemd/system/systemd-time-wait-sync.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  check_mode: false   # an empty folder is harmless; without it make deploy-check fails below
+
+- name: Limit the wait for the network time at boot to 120 s
+  ansible.builtin.copy:
+    src: time-wait-limit.conf
+    dest: /etc/systemd/system/systemd-time-wait-sync.service.d/limit.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# Enabled, not started: starting it now could block for up to 120 s, and it only matters at boot.
+- name: Wait for the network time at every boot
+  ansible.builtin.systemd_service:
+    name: systemd-time-wait-sync.service
+    enabled: true
+
 - name: Start npec-rig now and at every boot
   ansible.builtin.systemd_service:
     name: npec-rig

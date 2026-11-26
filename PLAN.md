@@ -24,7 +24,7 @@ Decisions made with the user:
   - Build the venv: `uv venv --system-site-packages --python /usr/bin/python3 .venv && uv pip install -e .`
   - Install uv for `pi`, using pipx or the official installer.
   - Create the data dir `/var/lib/npec-rig`, owned by `pi:pi`.
-- **systemd:** templated from `deploy/npec-rig.service`: `User={{ rig_user }}`, `uvicorn npec_rig.app:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 5`, `Restart=on-failure`, `KillSignal=SIGTERM` (never SIGINT), with optional `Environment=` entries for the `NPEC_RIG_*` vars.
+- **systemd:** templated from `deploy/npec-rig.service`: `User={{ rig_user }}`, `uvicorn npec_rig.app:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 5`, `Restart=always`, `KillSignal=SIGTERM` (never SIGINT), with optional `Environment=` entries for the `NPEC_RIG_*` vars.
 - **Health probes:**
   - `GET /camera/health` must return `state == "ok"`. Also report `reboot_needed`, `last_good_photo_utc` and `restarts_24h`.
   - `GET /` must return 302.

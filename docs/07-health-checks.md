@@ -41,7 +41,7 @@ npec-rig-04      UNREACHABLE could not connect or a check crashed (see above)
 | `temp_c` | CPU temperature | WARN at 75 C (`npec_health_temp_warn_c`) | Check the fan / airflow in the chamber. |
 | `disk_used_pct` | How full `/` and `/var/lib/npec-rig` are | WARN at 85 % (`npec_health_disk_warn_percent`) | Export and remove old experiments. |
 | `mem_available_mb` | Free memory | - | - |
-| `failed_units` | `systemctl --failed` | WARN if any | `ssh` in and run `systemctl status <unit>`. |
+| `failed_units` | `systemctl --failed` | WARN if any | `ssh` in and run `systemctl status <unit>`. After a boot with no network, `systemd-time-wait-sync.service` is listed as failed (a WARN) until the next boot; the app waited 120 s for the network time, then started on the clock it had ([10](./10-troubleshooting.md)). |
 | `pending_upgrades` | Packages with an update waiting | - (info) | `make update-os` when convenient. |
 | `reboot_pending` | A new kernel is installed but not running, or `/var/run/reboot-required` exists | WARN | `make reboot HOST=...` between experiments. |
 | `service` | `npec-rig.service` state | FAIL if not `active` | `make deploy HOST=...`; logs: `journalctl -u npec-rig -n 100` on the rig. |

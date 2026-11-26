@@ -70,3 +70,6 @@ The IP in `inventory/local.yml` now belongs to a different Pi (DHCP gave it away
 
 ## health: "no serial in inventory/local.yml"
 The rig was added to the inventory by hand. Run `make onboard IP=<its IP> UPDATE=yes` once to record its serial number (without `UPDATE=yes` if it was never onboarded).
+
+## health: WARN failed units: systemd-time-wait-sync.service
+The rig booted without a network, or no time server answered within 120 s. The app started anyway, on the Pi's own clock, so photo times may be off (app #62). Check the network (cable, switch, DHCP). The WARN clears at the next boot with a network. To see what happened: `journalctl -b -u systemd-time-wait-sync` on the rig.

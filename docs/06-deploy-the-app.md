@@ -7,7 +7,7 @@
 | `base` | Waits for first-boot setup to finish, installs the apt packages, sets hostname, timezone (`Europe/Amsterdam`) and locale (`en_GB.UTF-8`), makes sure automatic upgrades are off, caps the system log at 200 MB. |
 | `camera` | Sets `camera_auto_detect=0` and adds `dtoverlay=arducam-64mp,cam0` to `/boot/firmware/config.txt`; adds `pi` to the `video` and `i2c` groups. **Arducam 64MP Hawkeye only** (on when `npec_camera_overlay` is `arducam-64mp,...`): installs Arducam's own `libcamera0.7` and `libcamera-ipa` and holds them (see below). |
 | `hailo` | Looks for a Hailo board with `lspci`. If there is one, installs `dkms` and the package for that board: `hailo-all` (Hailo-8, Hailo-8L) or `hailo-h10-all` (Hailo-10H). A rig without a board skips this. Nothing to set per rig. |
-| `app` | Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service`. |
+| `app` | Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service` (restarted after any exit, never gives up, 150 s to stop) and enables `systemd-time-wait-sync`, so after a boot the app waits for the network time, for at most 120 s. |
 
 The camera must be fitted first: [Camera and Pi Installation](https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation) in the npec-camera-rig hardware docs.
 
@@ -65,7 +65,7 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 
 ## What deploy does not do
 
-- **It does not update the app.** Once the code is cloned, deploy leaves it alone, so re-running deploy never changes the code under a running experiment. Use `make update-app` ([08](./08-updates.md)).
+- **It does not update the app.** Once the code is cloned, deploy leaves it alone, so re-running deploy never changes the code under a running experiment. Use `make update-app` ([08](./08-updates.md)). It does restart the app when its service file changed (for example after an ansible-npec update), so run it between experiments.
 - **It does not upgrade the OS.** Use `make update-os` ([08](./08-updates.md)).
 - **It does not change SSH login settings.** That is `onboard` and `harden-ssh` ([04](./04-onboard-a-new-pi.md)).
 
@@ -73,4 +73,4 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 
 All in [`inventory/group_vars/all/main.yml`](../inventory/group_vars/all/main.yml), each one commented. For one rig only, put the same key in `inventory/host_vars/<rig>.yml` (on your computer, not in git; onboard never touches it).
 
-> **Two notes for the app repo** (proposed upstream fixes, not done here): its README should say that `python3-opencv` and `python3-picamera2` come from apt, and its `deploy/npec-rig.service` could add `StateDirectory=npec-rig`. Our own service file is [`roles/npec_rig/templates/npec-rig.service.j2`](../roles/npec_rig/templates/npec-rig.service.j2).
+> **Two notes for the app repo** (proposed upstream fixes, not done here): its README should say that `python3-opencv` and `python3-picamera2` come from apt, and its `deploy/npec-rig.service` could add `StateDirectory=npec-rig`. Our own service file is [`roles/npec_rig/templates/npec-rig.service.j2`](../roles/npec_rig/templates/npec-rig.service.j2): the app's `deploy/npec-rig.service` with user, folder, port and `npec_rig_env` filled in. When the app's file changes, copy the change into the template (its header names the app commit last synced; ansible-npec#3 would remove this copy). Drop-ins in `/etc/systemd/system/npec-rig.service.d/`, such as `replay.conf`, are left alone.
