@@ -11,7 +11,6 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Set or change a rig's name | `make onboard NAME=npec-rig-04 IP=192.168.1.54` |
 | A rig got a new IP, or a new computer's list lacks it | `make onboard IP=<IP> UPDATE=yes` |
 | Turn off password SSH (later, not now) | `make harden-ssh HOST=npec-rig-04` |
-| Dry run of a deploy | `make deploy-check HOST=npec-rig-04` |
 | Deploy one rig / all rigs | `make deploy HOST=npec-rig-04` / `make deploy` |
 | Health of the fleet | `make health` |
 | Only API / only system | `make health-api` / `make health-system` |

@@ -97,7 +97,7 @@
     owner: root
     group: root
     mode: "0755"
-  check_mode: false   # an empty folder is harmless; without it make deploy-check fails below
+  check_mode: false   # an empty folder is harmless; without it a check-mode run fails below
 
 - name: Limit the wait for the network time at boot to 120 s
   ansible.builtin.copy:

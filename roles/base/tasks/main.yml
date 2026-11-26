@@ -57,7 +57,7 @@
     state: present
 
 # On Trixie /etc/default/locale is a symlink to /etc/locale.conf. Write the real file:
-# through the symlink, a dry run (make deploy-check) reports a false change.
+# through the symlink, a check-mode run (ARGS=--check) reports a false change.
 - name: Make the default locale {{ npec_locale }}
   ansible.builtin.lineinfile:
     path: /etc/locale.conf

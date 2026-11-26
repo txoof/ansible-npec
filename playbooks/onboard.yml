@@ -167,10 +167,9 @@
           {% else %}
             ("{{ onboard_name }}" cannot be a rig name, so it is not offered.)
           {% endif %}
-          {% if not onboard_old_ok | bool and not onboard_new_ok | bool %}
-            Neither name can be used: stop now and run make onboard IP={{ rig_ip }} NAME=<chamber name>.
-          {% endif %}
-          Type the number (or the name) and Enter; anything else stops
+            3) type a different name (the Pi is renamed to it, your list is changed)
+          Type 1, 2, or the new name, then Enter. A new name: lowercase letters, digits and hyphens.
+          Anything else stops
       register: onboard_which
       when:
         - onboard_listed_as not in ['', onboard_name]
@@ -184,7 +183,7 @@
           {{ '1' if onboard_typed == onboard_listed_as else '2' if onboard_typed == onboard_name else onboard_typed }}
       when: onboard_listed_as not in ['', onboard_name]
       block:
-        - name: Stop unless 1 or 2 was chosen
+        - name: Stop unless 1, 2 or a valid new name was chosen
           ansible.builtin.fail:
             msg: |-
 
@@ -199,16 +198,26 @@
               {% if onboard_new_ok | bool %}
                 Use {{ onboard_name }}:  make onboard IP={{ rig_ip }}{{ (' NAME=' ~ rig_name) if rig_name | default('', true) else '' }} ANSWER=2
               {% endif %}
-                Another name:  make onboard IP={{ rig_ip }} NAME=<chamber name>   (lowercase letters, digits, hyphens)
+                A different name:  make onboard IP={{ rig_ip }} NAME=<chamber name> ANSWER=<chamber name>
+                (lowercase letters, digits, hyphens; not "pi" or "raspberrypi")
           when: >-
             not ((onboard_choice == '1' and onboard_old_ok | bool)
-                 or (onboard_choice == '2' and onboard_new_ok | bool))
+                 or (onboard_choice == '2' and onboard_new_ok | bool)
+                 or (onboard_choice not in ['1', '2']
+                     and onboard_typed is match(onboard_pattern)
+                     and onboard_typed not in onboard_reserved))
 
         - name: Keep the name from your list
           ansible.builtin.set_fact:
             onboard_name: "{{ onboard_listed_as }}"
             onboard_kept_list_name: true
           when: onboard_choice == '1'
+
+        - name: Use the new name typed at the prompt
+          ansible.builtin.set_fact:
+            onboard_name: "{{ onboard_typed }}"
+            onboard_typed_name: true
+          when: onboard_choice not in ['1', '2']
 
     - name: Note the old entry this Pi replaces
       ansible.builtin.set_fact:
@@ -234,6 +243,10 @@
               ~ ((', the Pi will be renamed from ' ~ onboard_hostname.stdout | trim)
                  if onboard_hostname.stdout | trim != onboard_name else ''))
              if onboard_kept_list_name | default(false)
+             else ('New name you typed: ' ~ onboard_name
+                   ~ ((', the Pi will be renamed from ' ~ onboard_hostname.stdout | trim)
+                      if onboard_hostname.stdout | trim != onboard_name else ''))
+             if onboard_typed_name | default(false)
              else ('Name from the Pi: ' ~ onboard_name)
              if not rig_name | default('', true)
              else ('Name from NAME=: ' ~ onboard_name

@@ -1,7 +1,7 @@
 ---
 # Configure the whole rig: system, camera, Hailo, the app and its service.
 # Idempotent: run it as often as you like; a second run should report changed=0.
-#   make deploy [HOST=npec-rig-01]        make deploy-check  (dry run)
+#   make deploy [HOST=npec-rig-01]
 - name: Target
   ansible.builtin.import_playbook: _target.yml
 

@@ -52,7 +52,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy deploy-check health \
+.PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy health \
 	health-api health-system update-os update-app reboot poweroff nfs nfs-remove imgview forget-host lint
 
 help: ## Show this list
@@ -108,9 +108,6 @@ harden-ssh: check-ansible ## Switch off password SSH (only after onboard worked)
 
 deploy: check-ansible ## Set up the system and the rig app (site.yml); safe to re-run
 	$(PLAY) playbooks/site.yml
-
-deploy-check: check-ansible ## Dry run of deploy: show what would change, change nothing
-	$(PLAY) playbooks/site.yml --check --diff
 
 health: check-ansible ## Full health report (system + API) with a one-line-per-rig summary
 	$(PLAY) playbooks/health.yml

@@ -20,7 +20,7 @@ Everything runs through `make` commands. Run `make` on its own to list them. New
 | 3 | Flash the SD card (hostname `npec-rig-01`, user `pi`, SSH with password) | - | [Flash](docs/03-flash-sd-card.md) |
 | 4 | Onboard: add it to the fleet (name read from the Pi; asks the Imager password once) | `make onboard IP=10.248.49.102` | [Onboard](docs/04-onboard-a-new-pi.md) |
 | 5 | Check key login works | `make ping HOST=npec-rig-01` | [Onboard](docs/04-onboard-a-new-pi.md) |
-| 6 | Dry run, then deploy | `make deploy-check HOST=npec-rig-01`, then `make deploy HOST=npec-rig-01` | [Deploy](docs/06-deploy-the-app.md) |
+| 6 | Deploy | `make deploy HOST=npec-rig-01` | [Deploy](docs/06-deploy-the-app.md) |
 | 7 | Check health | `make health HOST=npec-rig-01` | [Health](docs/07-health-checks.md) |
 | 8 | Later: updates | `make update-app`, `make update-os` | [Updates](docs/08-updates.md) |
 
@@ -71,4 +71,4 @@ make <target> [HOST=npec-rig-01 | IP=192.168.1.50] [BATCH=1] [ARGS="--check --di
 
 ## Developing this repo
 
-`make lint` runs a syntax check of every playbook and `ansible-lint` (profile in [`.ansible-lint`](.ansible-lint)). Test changes with `make deploy-check HOST=<spare rig>` before deploying, and never against a rig in the middle of an experiment.
+`make lint` runs a syntax check of every playbook and `ansible-lint` (profile in [`.ansible-lint`](.ansible-lint)). Test changes on the dev rig before deploying, and never against a rig in the middle of an experiment.

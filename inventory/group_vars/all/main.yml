@@ -166,7 +166,7 @@ npec_hailo_packages:
   "2864": hailo-all        # Hailo-8 / Hailo-8L (AI Kit, AI HAT+)
   "45c4": hailo-h10-all    # Hailo-10H (AI HAT+ 2)
 # Force the Pi 5 PCIe slot to Gen 3. Only the old AI Kit (M.2 HAT+ with Hailo-8L) needs this;
-# the AI HAT+ and AI HAT+ 2 set it themselves. ac-testing (AI HAT+, Hailo-8) runs without it.
+# the AI HAT+ and AI HAT+ 2 set it themselves. The Pi at 10.248.49.131 (AI HAT+, Hailo-8) runs without it.
 npec_hailo_pcie_gen3: false
 
 # --- The rig app ---------------------------------------------------------------------------
