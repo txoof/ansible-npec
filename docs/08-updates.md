@@ -5,7 +5,7 @@ There are two kinds of update. Do them **between experiments**: both restart the
 | | `make update-os` | `make update-app` |
 |---|---|---|
 | Updates | Raspberry Pi OS packages, kernel, firmware | The rig app from GitHub |
-| Restart | Stops the app, upgrades, **reboots if the kernel/firmware changed** | Restarts the app only if the code changed |
+| Restart | Stops the app, upgrades, **reboots if the kernel/firmware changed** | Restarts the app only if the code or its service file changed |
 | Then | Health check per rig | Health check per rig |
 | Whole fleet | Asks "Type yes to continue" | No question |
 
@@ -57,6 +57,6 @@ It reboots when `/var/run/reboot-required` exists **or** the newest installed ke
 
 `make health` shows `app_release`: `v0.1.0` on a release, `v0.1.0-5-g1a2b3c4` on a commit 5 after it (commit `1a2b3c4`).
 
-The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then.
+The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then, or when ansible-npec's service file for it changed.
 
 > Local edits on a rig (someone changed files in `~/npec_camera_rig` by hand) make `update-app` fail with "Local modifications exist". Look at them with `git -C ~/npec_camera_rig status` on the rig, then keep them in a branch or throw them away (`git checkout -- .`).

@@ -44,7 +44,7 @@
         url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
       register: update_os_up
       until: update_os_up.status == 200
-      retries: 30
+      retries: 75   # up to 150 s: after a boot the app waits up to 120 s for the network time
       delay: 2
 
     - name: Health check
