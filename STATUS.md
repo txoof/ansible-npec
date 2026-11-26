@@ -74,7 +74,7 @@ Not built: `make snapshot` (save a JPEG to the control node).
    1. Flash a new card for `npec-rig-01` with Imager ([docs/03](docs/03-flash-sd-card.md)), choosing **password authentication**.
    2. The Pi has new SSH host keys, so first run `make forget-host IP=<IP>` ([docs/09](docs/09-adding-replacing-a-pi.md)).
    3. Run `make onboard NAME=npec-rig-01 IP=<IP>`. It's the same serial, so the inventory line should not change (except the IP).
-   4. Run `deploy-check`, `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
+   4. Run `deploy`, `health`, then `deploy` again, which must report `changed=0`. Ideally have the camera attached.
 
 ## Scratch viewer (2026-11-06)
 
@@ -92,22 +92,22 @@ task. It replaces the hand-started viewers on 8001 (root `~/scratch/sam297`, who
 - **The Mac sees all three** (2026-10-29): `/etc/auto_nfs` on `aarons-macbook-air` mounts `~/mnt/prod` (`ac-testing`, the old hand-written line), `~/mnt/dev` (`npec-rig-01`) and `~/mnt/control` (`testpi-02`). The Mac uses that direct map, not txoof's `/etc/auto_pi`. The names are `npec_nfs_mac_name` in host_vars.
 - **Development only for now** (user, 2026-10-29): it needs Tailscale on the Pi, and other rigs won't get Tailscale.
 - **Left as it is** (user's choice, 2026-10-29):
-  - `ac-testing`, production. It has hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
+  - `ac-testing`, production until 2026-11-25 (retired; its card was re-imaged, so these are gone). It had hand-written lines in `/etc/exports`: `/home/pi` (uid 1001) and `/home/npec` (uid 1000), both to `100.87.112.37` and `10.248.49.233`.
 
 ## Rig names, rename and the onboard marker (2026-11-13)
 
 - Rig names are chosen by the user and match the chamber the rig goes in: lowercase letters, digits and hyphens (docs/03, docs/04). `npec-rig-NN` names are still valid.
 - The rig list (`inventory/local.yml`) and per-rig settings (`inventory/host_vars/<rig>.yml`) live only on the operator's computer, so rig names and chamber assignments are not in this repo.
 - Onboard leaves `/etc/npec-rig/onboarded.yml` on the Pi and stops on a Pi that has it (`make rename`, `UPDATE=yes`, or re-image).
-- **Testing rig** (no Hailo, Arducam 64MP fitted, serial `224f5570afd450d3`, 10.248.49.137): onboarded, deployed, second deploy `changed=0`, health OK apart from disk 87% full (data in `/home/pi`). Renamed with `make rename` (tested by the user, works); its name is in the local list only.
+- **Testing rig** (no Hailo, Arducam 64MP fitted, serial `224f5570afd450d3`, 10.248.49.137): onboarded, deployed, second deploy `changed=0`, health OK apart from disk 87% full (data in `/home/pi`). Renamed with `make rename` (tested by the user, works); its name is in the local list only. Production since 2026-11-25: no more deploy, update or reboot tests on it.
 - Not tested yet: a re-imaged Pi listed under an old name, and the fresh SD card run (Resume checklist step 6).
 
-## The Pis (fixed 2026-10-29, testing rig added 2026-11-13)
+## The Pis (production replaced 2026-11-25)
 
-- **development:** `npec-rig-01`, in the inventory.
-- **testing:** the testing rig above, in the inventory. Safe for deploy, update and reboot tests.
-- **production:** `ac-testing` (10.248.49.131, Tailscale 100.99.221.85), by hand. Its app answers on port 8000 but runs as a plain `python3` process, not `npec-rig.service`, so `health.yml` (over SSH now, not `-c local`) always reports `FAIL npec-rig service is inactive; not onboarded`. Checked 2026-10-29, `changed=0`.
+- **development:** `npec-rig-01`, and the Pi at 10.248.49.131 (Hailo-8, Raspberry Pi HQ Camera V1 fitted since 2026-11-25; needs #14 or a per-rig overlay before the camera works). Both in the inventory. The .131 Pi was `ac-testing` until it was re-imaged and onboarded; its name is in the local list only.
+- **production:** the Pi at 10.248.49.137 (Arducam 64MP, no Hailo, 4 GB), since 2026-11-25 (npec-camera-rig #513). It is the former testing rig, so it is in `inventory/local.yml`; only `make health` runs against it (AGENTS.md). Its name is in the local list only. Checked 2026-11-25: health `changed=0`, no FAIL, `cameras: arducam_64mp`, `service: active` (it runs `npec-rig.service`, unlike `ac-testing`), app at `3136f5e`, two snapshots in a row differ and show the chamber, disk 3% used, Tailscale 100.87.234.36. One WARN: throttling `0x80000` (soft temperature limit reached at some point since boot; 59 C at the check).
 - **controller:** `testpi-02` (10.248.49.97, Tailscale 100.96.104.67), this Pi, where the repo runs. Earlier notes called the control node `ac-testing`; that is no longer true.
+- **retired:** `ac-testing`, production until 2026-11-25. Older notes in this file use that name for what they recorded at the time.
 
 ## Service file synced with the app (ansible-npec #16, 2026-11-26)
 
@@ -119,4 +119,4 @@ task. It replaces the hand-started viewers on 8001 (root `~/scratch/sam297`, who
 
 ## Rules
 
-`npec-rig-01` is **development**, `ac-testing` is **production**, and `testpi-02` is the **controller**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).
+`npec-rig-01` and the Pi at 10.248.49.131 are **development**, the Pi at 10.248.49.137 is **production**, and `testpi-02` is the **controller**. Changes are tested on development, then promoted to production with the user's approval. The rules are in [AGENTS.md](AGENTS.md).
