@@ -56,7 +56,7 @@
     owner: root
     group: root
     mode: "0755"
-  check_mode: false   # an empty folder is harmless; without it make deploy-check fails below
+  check_mode: false   # an empty folder is harmless; without it a check-mode run fails below
   when: camera_missing | length > 0
 
 - name: Download the camera packages (checksum checked)

@@ -23,32 +23,25 @@ Before the first deploy you need an onboarded rig ([04](./04-onboard-a-new-pi.md
 
 ## Steps
 
-1. **Dry run first** (changes nothing, shows what would change):
-   ```sh
-   make deploy-check HOST=npec-rig-01
-   ```
-   On a brand new rig the dry run stops early at the app part, because the code is not cloned yet. That is normal.
-
-2. **Deploy one rig:**
+1. **Deploy one rig:**
    ```sh
    make deploy HOST=npec-rig-01
    ```
    The first run takes 10-20 minutes (apt packages, Hailo driver build).
 
-3. **The first reboot.** The camera and Hailo settings only work after a reboot, so the first deploy reboots the rig by itself at the end and waits for it to come back. Do not unplug it. To be asked instead, set `npec_allow_reboot: false` in [`main.yml`](../inventory/group_vars/all/main.yml); deploy then says "needs a reboot" and you run `make reboot HOST=npec-rig-01` when it suits you.
+2. **The first reboot.** The camera and Hailo settings only work after a reboot, so the first deploy reboots the rig by itself at the end and waits for it to come back. Do not unplug it. To be asked instead, set `npec_allow_reboot: false` in [`main.yml`](../inventory/group_vars/all/main.yml); deploy then says "needs a reboot" and you run `make reboot HOST=npec-rig-01` when it suits you.
 
-4. **Check it:**
+3. **Check it:**
    ```sh
    make health HOST=npec-rig-01
    ```
    Open `http://npec-rig-01.local:8000` (or `http://<IP>:8000`) in a browser.
 
-5. **Run deploy again.** The recap should now say `changed=0`. That proves the rig matches the config.
+4. **Run deploy again.** The recap should now say `changed=0`. That proves the rig matches the config.
 
 <details><summary>Without make</summary>
 
 ```sh
-ansible-playbook playbooks/site.yml --limit npec-rig-01 --check --diff
 ansible-playbook playbooks/site.yml --limit npec-rig-01
 ```
 </details>

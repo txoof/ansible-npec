@@ -64,7 +64,7 @@ docs/
                               Wi-Fi + country NL, locale/tz, **enable SSH with password auth**), how to find IP
   04-onboard-a-new-pi.md      add host to inventory, run bootstrap with -k -K, what it changes, verify key login, optional harden-ssh
   05-deploy-key-and-vault.md  create GitHub deploy key (read-only), ansible-vault create/edit, vault password file; "If the repo becomes public" section
-  06-deploy-the-app.md        site.yml, limiting to one host (--limit), check mode (--check --diff), first reboot
+  06-deploy-the-app.md        site.yml, limiting to one host (--limit), first reboot
   07-health-checks.md         health.yml output explained, what each field means, what to do
   08-updates.md               update-os vs update-app, batching, rollback (pin branch/tag via var)
   09-adding-replacing-a-pi.md reimage, `ssh-keygen -R`, re-bootstrap
@@ -101,7 +101,6 @@ Every doc shows the `make` command first and the raw `ansible-playbook` equivale
 | `bootstrap` | password -> key setup (`-k -K` prompts) |
 | `harden-ssh` | disable password SSH |
 | `deploy` | site.yml |
-| `deploy-check` | site.yml `--check --diff` (dry run) |
 | `health` | full health report; `health-api` / `health-system` for one part |
 | `update-os` / `update-app` | updates |
 | `reboot` | graceful reboot |
