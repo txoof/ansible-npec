@@ -87,3 +87,61 @@
     group: root
     mode: "0644"
   notify: Restart journald
+
+# Raspberry Pi OS ships /usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf with
+# Storage=volatile (log in RAM, lost at reboot). Drop-ins are merged in file name order, the last
+# one wins, so this file must sort after "40-": a "10-" name would be overridden.
+- name: Keep the system log across reboots
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/50-npec-persistent.conf
+    content: |
+      # Managed by ansible-npec (roles/base).
+      [Journal]
+      Storage=persistent
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
+# The CPU temperature and throttle flags go to the journal once a minute, so a fault can be
+# read against them afterwards: journalctl -t npec-temp. The health check reads them only on demand.
+- name: Install the temperature log service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/npec-temp-log.service
+    content: |
+      # Managed by ansible-npec (roles/base).
+      [Unit]
+      Description=Write the CPU temperature and throttle flags to the journal
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'logger -t npec-temp "$(/usr/bin/vcgencmd measure_temp) $(/usr/bin/vcgencmd get_throttled)"'
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the temperature log timer
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/npec-temp-log.timer
+    content: |
+      # Managed by ansible-npec (roles/base).
+      [Unit]
+      Description=Write the CPU temperature to the journal every {{ npec_temp_log_interval_s }} s
+
+      [Timer]
+      OnBootSec=30
+      OnUnitActiveSec={{ npec_temp_log_interval_s }}
+      AccuracySec=1s
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run the temperature log timer
+  ansible.builtin.systemd_service:
+    name: npec-temp-log.timer
+    state: started
+    enabled: true
+    daemon_reload: true
