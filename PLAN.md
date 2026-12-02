@@ -51,7 +51,7 @@ playbooks/
 roles/
   control_keys/   (delegate_to localhost, run_once) community.crypto.openssh_keypair -> ~/.ssh/npec_fleet_ed25519
   ssh_access/     authorized_key for rig_user, sshd drop-in 10-npec.conf (sorts before 50-cloud-init.conf), validate `sshd -t`
-  base/           wait `cloud-init status --wait`, apt cache/pkgs, hostname, tz, locale, unattended off, journald size cap
+  base/           wait `cloud-init status --wait`, apt cache/pkgs, hostname, tz, locale, unattended off, journald size cap, optional persistent journal (`npec_journald_persistent`), CPU temperature log timer
   camera/         blockinfile at EOF of config.txt (+ reboot handler), video/i2c groups for rig_user
   hailo/          hailo-all + PCIe gen3 dtparam, guarded by npec_hailo_enabled; health reports `hailortcli fw-control identify` if present
   npec_rig/       deploy key -> ~pi/.ssh/npec_deploy_key + ssh config Host alias, git clone, uv, venv, data dir, unit, handlers restart/health

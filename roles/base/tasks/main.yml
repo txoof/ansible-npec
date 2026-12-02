@@ -92,7 +92,9 @@
 # Storage=volatile (log in RAM, lost at reboot). Drop-ins are merged in file name order, the last
 # one wins, so this file must sort after "40-": a "10-" name would be overridden.
 # Off by default (npec_journald_persistent: false): the file is then removed if an earlier run or a
-# hand edit put it there, and the shipped Storage=volatile applies again.
+# hand edit put it there, and the shipped Storage=volatile applies again. Only this one file is
+# managed: another drop-in that sets Storage= and sorts after "50-" still wins. Switching off also
+# leaves the journal files already in /var/log/journal on the SD card (up to the size cap).
 - name: Keep the system log across reboots
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/50-npec-persistent.conf
@@ -148,10 +150,11 @@
     owner: root
     group: root
     mode: "0644"
+  register: npec_temp_timer_unit
 
 - name: Run the temperature log timer
   ansible.builtin.systemd_service:
     name: npec-temp-log.timer
-    state: started
+    state: "{{ 'restarted' if npec_temp_timer_unit is changed else 'started' }}"
     enabled: true
     daemon_reload: true
