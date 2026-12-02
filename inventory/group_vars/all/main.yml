@@ -21,6 +21,12 @@ npec_timezone: Europe/Amsterdam
 npec_locale: en_GB.UTF-8
 # journald keeps at most this much log on disk.
 npec_journald_max_use: 200M
+# false: the log stays in RAM and is lost at reboot (Raspberry Pi OS default). true: it is written
+# to /var/log/journal and survives a reboot. Switch it on for one rig with
+# make deploy HOST=... ARGS="-e npec_journald_persistent=true", or in inventory/host_vars/<rig>.yml.
+npec_journald_persistent: false
+# The CPU temperature and throttle flags are written to the journal this often (seconds).
+npec_temp_log_interval_s: 60
 # The camera packages (python3-picamera2, python3-libcamera, rpicam-apps-lite) are not here:
 # they are installed from exact files, see npec_camera_debs.
 npec_apt_packages:

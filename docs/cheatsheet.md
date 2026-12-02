@@ -36,6 +36,8 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | Camera health | `curl -s localhost:8000/camera/health` |
 | Test camera by hand | `sudo systemctl stop npec-rig && rpicam-hello --list-cameras; sudo systemctl start npec-rig` |
 | Power / heat | `vcgencmd get_throttled; vcgencmd measure_temp` |
+| Temperature log (once a minute) | `journalctl -t npec-temp --no-pager \| tail` |
+| App log of an earlier boot | `journalctl --list-boots`, then `journalctl -b -1 -u npec-rig`. Only works when `npec_journald_persistent` is true for that rig (default false: the log is lost at reboot) |
 | Hailo | `hailortcli fw-control identify` |
 | App version | `git -C ~/npec_camera_rig log -1 --oneline` |
 
