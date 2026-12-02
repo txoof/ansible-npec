@@ -91,6 +91,8 @@
 # Raspberry Pi OS ships /usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf with
 # Storage=volatile (log in RAM, lost at reboot). Drop-ins are merged in file name order, the last
 # one wins, so this file must sort after "40-": a "10-" name would be overridden.
+# Off by default (npec_journald_persistent: false): the file is then removed if an earlier run or a
+# hand edit put it there, and the shipped Storage=volatile applies again.
 - name: Keep the system log across reboots
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/50-npec-persistent.conf
@@ -101,6 +103,14 @@
     owner: root
     group: root
     mode: "0644"
+  when: npec_journald_persistent | bool
+  notify: Restart journald
+
+- name: Do not keep the system log across reboots
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d/50-npec-persistent.conf
+    state: absent
+  when: not (npec_journald_persistent | bool)
   notify: Restart journald
 
 # The CPU temperature and throttle flags go to the journal once a minute, so a fault can be
