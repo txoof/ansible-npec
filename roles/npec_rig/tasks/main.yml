@@ -1,4 +1,8 @@
 ---
+- name: Install the app's apt packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+
 - name: Install uv for {{ rig_user }}
   ansible.builtin.shell:
     cmd: set -o pipefail && curl -LsSf https://astral.sh/uv/install.sh | sh

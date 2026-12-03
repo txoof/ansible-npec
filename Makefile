@@ -53,7 +53,7 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 
 .DEFAULT_GOAL := help
 .PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy health \
-	health-api health-system update-os update-app reboot poweroff nfs nfs-remove imgview forget-host lint
+	health-api health-system update-os update-app packages reboot poweroff nfs nfs-remove imgview forget-host lint
 
 help: ## Show this list
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
@@ -124,6 +124,10 @@ update-os: check-ansible ## Upgrade Raspberry Pi OS in batches (BATCH=3), reboot
 
 update-app: check-ansible ## Update the rig app to npec_rig_version (default latest release), health check
 	$(PLAY) $(BATCH_ARG) playbooks/update-app.yml
+
+packages: check-ansible ## Install the app's apt requirements (ffmpeg), no restart (needs HOST= or IP=)
+	$(NEED_TARGET)
+	$(PLAY) playbooks/packages.yml
 
 reboot: check-ansible ## Stop the app cleanly and reboot
 	$(call CONFIRM_FLEET,reboot)
