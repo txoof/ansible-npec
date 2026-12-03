@@ -4,10 +4,10 @@
 
 | Part (tag) | What it does |
 |---|---|
-| `base` | Waits for first-boot setup to finish, installs the apt packages, sets hostname, timezone (`Europe/Amsterdam`) and locale (`en_GB.UTF-8`), makes sure automatic upgrades are off, caps the system log at 200 MB. |
+| `base` | Waits for first-boot setup to finish, installs the system apt packages (not `ffmpeg`, which the `app` part installs), sets hostname, timezone (`Europe/Amsterdam`) and locale (`en_GB.UTF-8`), makes sure automatic upgrades are off, caps the system log at 200 MB. |
 | `camera` | Sets `camera_auto_detect=0` and adds `dtoverlay=arducam-64mp,cam0` to `/boot/firmware/config.txt`; adds `pi` to the `video` and `i2c` groups. **Arducam 64MP Hawkeye only** (on when `npec_camera_overlay` is `arducam-64mp,...`): installs Arducam's own `libcamera0.7` and `libcamera-ipa` and holds them (see below). |
 | `hailo` | Looks for a Hailo board with `lspci`. If there is one, installs `dkms` and the package for that board: `hailo-all` (Hailo-8, Hailo-8L) or `hailo-h10-all` (Hailo-10H). A rig without a board skips this. Nothing to set per rig. |
-| `app` | Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service` (restarted after any exit, never gives up, 150 s to stop) and enables `systemd-time-wait-sync`, so after a boot the app waits for the network time, for at most 120 s. |
+| `app` | Installs the app's apt requirements: `ffmpeg`, which the time lapse videos need to be made (see below). Clones the app from GitHub over HTTPS (the repo is public, no key needed) to `/home/pi/npec_camera_rig`, installs `uv`, builds `.venv`, makes `/var/lib/npec-rig`, installs and starts `npec-rig.service` (restarted after any exit, never gives up, 150 s to stop) and enables `systemd-time-wait-sync`, so after a boot the app waits for the network time, for at most 120 s. |
 
 The camera must be fitted first: [Camera and Pi Installation](https://github.com/txoof/npec-camera-rig/blob/main/hardware/Installation.md#camera-and-pi-installation) in the npec-camera-rig hardware docs.
 
@@ -55,6 +55,13 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 | A Pi not in the inventory yet | `make deploy IP=192.168.1.50` |
 | Only the camera settings | `make deploy HOST=npec-rig-01 ARGS="--tags camera"` |
 | See more detail | `make deploy HOST=npec-rig-01 ARGS=-v` |
+| Only the app's apt packages (`ffmpeg`) | `make packages HOST=npec-rig-01` |
+
+## Install the app's apt packages only
+
+`make packages HOST=npec-rig-01` installs the apt packages the app needs. Today that is `ffmpeg`, which the time lapse videos need. It restarts nothing: the app, the camera and the other services keep running. Running it again changes nothing when the packages are already there.
+
+Use it when a rig's video export says "ffmpeg is not installed on this rig". `make deploy` and `make update-app` also install these packages, so this is only needed on its own.
 
 ## What deploy does not do
 
