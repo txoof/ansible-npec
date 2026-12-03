@@ -1,0 +1,18 @@
+---
+# The app's own apt requirements (npec_rig_apt_packages). Run on its own by playbooks/packages.yml
+# (make packages) and first by every run of the npec_rig role. Nothing here restarts the app.
+- name: Install the app's apt packages
+  ansible.builtin.apt:
+    name: "{{ npec_rig_apt_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# A package that is listed but broken or missing its program stops the run here, not later
+# when a researcher asks for a video.
+- name: Check ffmpeg runs
+  ansible.builtin.command: ffmpeg -version
+  changed_when: false
+  check_mode: false
+  ignore_errors: "{{ ansible_check_mode }}"   # a check-mode run cannot install it first
+  when: "'ffmpeg' in npec_rig_apt_packages"

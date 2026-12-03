@@ -1,0 +1,17 @@
+---
+# Install the app's apt requirements (npec_rig_apt_packages, ffmpeg for the time lapse videos)
+# and check they run. Safe to re-run: it changes nothing when they are there.
+#   make packages HOST=npec-rig-01
+# It does not restart the app and runs no health check. site.yml and update-app.yml do the same
+# step first (roles/npec_rig/tasks/packages.yml).
+- name: Target
+  ansible.builtin.import_playbook: _target.yml
+
+- name: Install the app's apt packages
+  hosts: "{{ target_hosts | default('rigs') }}"
+  become: true
+  tasks:
+    - name: Install and check the app's apt packages
+      ansible.builtin.import_role:
+        name: npec_rig
+        tasks_from: packages

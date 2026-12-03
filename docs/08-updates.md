@@ -59,4 +59,6 @@ It reboots when `/var/run/reboot-required` exists **or** the newest installed ke
 
 The app reinstalls its Python packages (`uv pip install -e .`) only when the code changed, and restarts only then, or when ansible-npec's service file for it changed.
 
+Before that, `update-app` makes sure the app's apt packages (`ffmpeg`) are installed. It refreshes the apt package list when the list is more than 1 hour old, so the rig needs a working internet connection. A missing package is installed without a restart.
+
 > Local edits on a rig (someone changed files in `~/npec_camera_rig` by hand) make `update-app` fail with "Local modifications exist". Look at them with `git -C ~/npec_camera_rig status` on the rig, then keep them in a branch or throw them away (`git checkout -- .`).

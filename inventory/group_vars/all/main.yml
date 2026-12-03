@@ -31,7 +31,6 @@ npec_temp_log_interval_s: 60
 # they are installed from exact files, see npec_camera_debs.
 npec_apt_packages:
   - python3-opencv
-  - ffmpeg            # the app's time lapse videos (npec-camera-rig #64)
   - fonts-dejavu-core
   - git
   - i2c-tools
@@ -186,6 +185,11 @@ npec_rig_version: latest
 npec_rig_dir: "/home/{{ rig_user }}/npec_camera_rig"
 npec_rig_data_dir: /var/lib/npec-rig
 npec_rig_port: 8000
+# The app's own apt requirements: what its features call from the system. ffmpeg makes the time
+# lapse videos (npec-camera-rig #64). Declared here only, installed by roles/npec_rig/tasks/
+# packages.yml, so site.yml, update-app.yml and make packages all ensure it.
+npec_rig_apt_packages:
+  - ffmpeg
 # Extra environment for the service, e.g. {NPEC_RIG_SYNTHETIC_CAMERA: "1"}.
 # Leave empty: the app's defaults already point at /var/lib/npec-rig.
 npec_rig_env: {}

@@ -12,6 +12,7 @@ Run everything from the repo folder (`cd ~/ansible-npec`). `HOST=` = rig name(s)
 | A rig got a new IP, or a new computer's list lacks it | `make onboard IP=<IP> UPDATE=yes` |
 | Turn off password SSH (later, not now) | `make harden-ssh HOST=npec-rig-04` |
 | Deploy one rig / all rigs | `make deploy HOST=npec-rig-04` / `make deploy` |
+| Install the app's apt packages (`ffmpeg`), restarts nothing | `make packages HOST=npec-rig-04` |
 | Health of the fleet | `make health` |
 | Only API / only system | `make health-api` / `make health-system` |
 | Update the app | `make update-app` |
