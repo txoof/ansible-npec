@@ -61,7 +61,7 @@ ansible-playbook playbooks/site.yml --limit npec-rig-01
 
 `make packages HOST=npec-rig-01` installs the apt packages the app needs. Today that is `ffmpeg`, which the time lapse videos need. It restarts nothing: the app, the camera and the other services keep running. Running it again changes nothing when the packages are already there.
 
-Use it when a rig's video export says "ffmpeg is not installed on this rig". `make deploy` and `make update-app` also install these packages, so this is only needed on its own.
+Use it when a rig's video export says "ffmpeg is not installed on this rig". `make deploy` and `make update-app` also install these packages, so run `make packages` alone only when you do not want a deploy or an update.
 
 ## What deploy does not do
 
