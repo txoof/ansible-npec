@@ -186,12 +186,14 @@ OPERATOR_KEY = Path.home() / ".ssh" / "npec_ed25519"
 RIG_USER = "pi"
 RECORD = "/etc/npec-rig/onboarded.yml"
 
-_READ = (
-    "echo serial=$(tr -d '\\0' < /sys/firmware/devicetree/base/serial-number 2>/dev/null); "
-    "echo eth=$(cat /sys/class/net/eth0/address 2>/dev/null); "
-    "echo wlan=$(cat /sys/class/net/wlan0/address 2>/dev/null); "
-    "echo host=$(hostname); echo ---record; cat " + RECORD + " 2>/dev/null"
-)
+def read_command(record_path: str = RECORD) -> str:
+    """The one shell command that reads a Pi's serial, MACs, hostname and record file."""
+    return (
+        "echo serial=$(tr -d '\\0' < /sys/firmware/devicetree/base/serial-number 2>/dev/null); "
+        "echo eth=$(cat /sys/class/net/eth0/address 2>/dev/null); "
+        "echo wlan=$(cat /sys/class/net/wlan0/address 2>/dev/null); "
+        "echo host=$(hostname); echo ---record; cat " + record_path + " 2>/dev/null; true"
+    )
 
 
 class RealPi:
@@ -217,7 +219,7 @@ class RealPi:
             raise SystemExit(1)
 
     def facts(self) -> PiFacts:
-        out = self._ssh(_READ)
+        out = self._ssh(read_command())
         if out.returncode != 0:
             raise SystemExit(f"Could not read the Pi at {self.ip}: {out.stderr.strip()}")
         head, _, record_text = out.stdout.partition("---record")

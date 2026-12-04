@@ -4,6 +4,7 @@ Run from the repo root:  python3 -m unittest discover -s tests
 Expected values come from real cases, not from recomputing what the code does.
 """
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -209,6 +210,17 @@ class AddTests(unittest.TestCase):
         self.assertIn("d5-daylight", result.message)
         self.assertEqual(pi.calls, ["connect", "facts"])
         self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+
+class ReadCommandTests(unittest.TestCase):
+    def test_reading_a_pi_that_has_no_record_file_succeeds(self):
+        # Bug seen on 10.248.49.131 (2026-12-04): a re-imaged card has no record, `cat` exited 1,
+        # and ssh reported the whole read as failed with an empty message.
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = os.path.join(tmp, "onboarded.yml")
+            out = subprocess.run(["sh", "-c", rig.read_command(missing)], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0)
+        self.assertIn("---record", out.stdout)
 
 
 class PlanTests(unittest.TestCase):
