@@ -68,8 +68,8 @@ ANSIBLE_PYTHON := $(shell head -n 1 "$$(command -v $(ANSIBLE))" 2>/dev/null | se
 RIG_PYTHON     := $(or $(ANSIBLE_PYTHON),python3)
 
 add: check-ansible ensure-key ## Add a Pi to this computer: make add IP=10.248.49.102 [NAME=s8-standard]
-	@[ -n "$(IP)" ] || { echo "Usage: make add IP=10.248.49.102  [NAME=s8-standard]"; exit 1; }
-	@$(RIG_PYTHON) scripts/rig.py add "$(IP)" $(NAME)
+	@[ -n "$$IP" ] || { echo "Usage: make add IP=10.248.49.102  [NAME=s8-standard]"; exit 1; }
+	@$(RIG_PYTHON) scripts/rig.py add "$$IP" "$$NAME"
 
 list: ## Show the rigs this computer knows and whether each answers
 	@$(RIG_PYTHON) scripts/rig.py list

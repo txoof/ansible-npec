@@ -44,8 +44,12 @@ class Plan:
 
 def plan(pi: PiFacts, cache: dict) -> Plan:
     """Decide what `make add` does for this Pi. `cache` maps rig name to serial."""
-    if pi.record:
-        return Plan(name=pi.record["name"])
+    rec = pi.record or {}
+    own = rec.get("serial") in (None, "", pi.serial)  # a card cloned from another Pi is not this Pi's record
+    if rec.get("name") and own and not name_problem(str(rec["name"])):
+        return Plan(name=str(rec["name"]))
+    if rec.get("name") and not name_problem(str(rec["name"])) and not any(s == pi.serial for s in cache.values()):
+        return Plan(name=None, question="Name for this rig?", default=str(rec["name"]))
     for name, serial in cache.items():
         if serial == pi.serial:
             return Plan(name=None, question="Name for this rig?", default=name)
@@ -65,7 +69,7 @@ def resolve(plan: Plan, answer: str, *, serial: str, cache: dict,
     """Turn the typed answer (empty means Enter) into the final name, a stop or a confirmation."""
     if not has_terminal and not answer.strip():
         return Decision(stop=("NOT ADDED: no name was given and there is no terminal to ask on. "
-                              f"Nothing was changed. Run:  make add IP={ip} NAME={plan.default or '<name>'}"))
+                              f"The Pi was not named. Run:  make add IP={ip} NAME={plan.default or '<name>'}"))
     name = answer.strip() or plan.default
     problem = name_problem(name or "")
     if problem:
@@ -86,7 +90,7 @@ def load_cache(path: str) -> dict:
     except FileNotFoundError:
         return {}
     hosts = data.get("all", {}).get("children", {}).get("rigs", {}).get("hosts", {}) or {}
-    return {name: str(vars_.get("rig_serial")) for name, vars_ in hosts.items() if vars_.get("rig_serial")}
+    return {name: str(vars_.get("rig_serial")) for name, vars_ in hosts.items() if (vars_ or {}).get("rig_serial")}
 
 
 def cached_ip(path: str, name: str) -> str | None:
@@ -111,7 +115,8 @@ all:
 """
 
 
-_HOST_LINE = re.compile(r"^ {8}([^\s:#]+):\s*\{")
+_HOST_LINE = re.compile(r"^ {8}([^\s:#]+):\s*(\{|$)")
+_HOSTS_KEY = re.compile(r"^ {6}hosts:\s*$")
 
 
 def _line(name: str, ip: str, serial: str, eth_mac: str, wlan_mac: str) -> str:
@@ -131,9 +136,21 @@ def save_entry(path: str, name: str, *, ip: str, serial: str, eth_mac: str, wlan
         m = _HOST_LINE.match(line)
         if m and (m.group(1) == name or f'rig_serial: "{serial}"' in line):
             continue  # this name, or this same Pi under an older name: replaced below
-        kept.append(line)
+        kept.append(line if line.endswith("\n") else line + "\n")
+    # Put the new line after the last rig of the rigs group, so a group that follows is not touched.
+    at = len(kept)
+    for i, line in enumerate(kept):
+        if _HOSTS_KEY.match(line):
+            at = i + 1
+            while at < len(kept) and _HOST_LINE.match(kept[at]):
+                at += 1
+            break
+    kept.insert(at, _line(name, ip, serial, eth_mac, wlan_mac))
     with open(path, "w") as f:
-        f.write("".join(kept) + _line(name, ip, serial, eth_mac, wlan_mac))
+        f.write("".join(kept))
+
+
+_ADDRESS = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.:-]{0,251}[A-Za-z0-9])?")
 
 
 @dataclass
@@ -145,6 +162,8 @@ class Result:
 def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
         has_terminal: bool = True) -> Result:
     """Introduce one Pi to this computer. `pi` is the ssh connection (connect, facts, write_identity)."""
+    if not _ADDRESS.fullmatch(ip):
+        return Result(ok=False, message=f"'{ip}' is not an IP address or host name.")
     pi.connect()
     facts = pi.facts()
     cache = load_cache(cache_path)
@@ -162,14 +181,14 @@ def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
                            has_terminal=has_terminal or bool(name), ip=ip)
         if decision.confirm and not has_terminal:
             return Result(ok=False, message=f"{decision.confirm.removesuffix(' Type yes:')} "
-                                            "That needs a yes typed at a terminal. Nothing was changed.")
+                                            "That needs a yes typed at a terminal. The Pi was not named.")
         if decision.confirm:
             if ask(decision.confirm).strip().lower() != "yes":
-                return Result(ok=False, message="Stopped. Nothing was changed.")
+                return Result(ok=False, message="Stopped. The Pi was not named.")
             chosen = typed.strip() or todo.default
             old_ip = cached_ip(cache_path, chosen)
             decision = resolve(todo, typed, serial=facts.serial, cache=cache, confirmed=True,
-                               old_pi_answers=bool(old_ip) and pi.is_alive(old_ip))
+                               old_pi_answers=bool(old_ip) and old_ip != ip and pi.is_alive(old_ip))
         if decision.stop:
             return Result(ok=False, message=decision.stop)
         final = decision.name
@@ -262,8 +281,13 @@ class RealPi:
     def connect(self) -> None:
         """Key login and passwordless sudo, asking for the rig password once if the key is new."""
         key = operator_key()
-        # A re-imaged card has a new host key; the operator asked for this Pi, so drop the old one.
-        subprocess.run(["ssh-keygen", "-R", self.ip], capture_output=True)
+        # A re-imaged card has a new host key. Drop the saved one only when ssh says it changed,
+        # and say so, so a different device at a known address is never trusted without a word.
+        probe = self._ssh("true")
+        if "HOST IDENTIFICATION HAS CHANGED" in probe.stderr:
+            print(f"The Pi at {self.ip} has a new host key (a re-imaged card does). "
+                  "Forgetting the old one: you asked for the Pi at this address.")
+            subprocess.run(["ssh-keygen", "-R", self.ip], capture_output=True)
         done = subprocess.run([str(ROOT / "scripts" / "first-contact.sh"), self.ip, RIG_USER, str(key)])
         if done.returncode != 0:
             raise SystemExit(1)

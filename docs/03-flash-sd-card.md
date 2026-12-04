@@ -25,9 +25,9 @@ Next comes **Customisation**. Fill in every step below. These settings are what 
 
 ## 3. Hostname
 
-Type the name the rig will have. You choose it: name it after the chamber it goes in, for example `s8-standard` or `s15-standard`. Use only lowercase letters, digits and hyphens (no spaces, no hyphen at the start or end, at most 63 characters). Imager fills in the last hostname you used: check it every time. Do not use `raspberrypi` or `pi`.
+You can type the name the rig will have, for example `s8-standard` or `s15-standard`. Use only lowercase letters, digits and hyphens (no spaces, no hyphen at the start or end, at most 63 characters). Do not use `raspberrypi`, `pi` or capitals, because `make add` refuses them.
 
-This is the rig's name from now on: `make onboard` reads it from the Pi. A typo is not a problem: onboard stops, says why, and you run it again with `NAME=<rig name>`, which renames the Pi ([04](./04-onboard-a-new-pi.md)).
+Imager fills in the last hostname you used. It does not need to be right. The rig's name is set when you run `make add` ([04](./04-onboard-a-new-pi.md)): `make add` offers a valid hostname from the card as the default name, and you can type another name there.
 
 ## 4. Localisation
 
@@ -41,21 +41,21 @@ Choose the capital city **Amsterdam**. Imager then fills in:
 
 **User:**
 - Username: **`pi`** (exactly this; the playbooks expect it).
-- Password: the team's rig password. `make onboard` asks for it once, the first time your computer meets this Pi. People also use it to log in by hand (`ssh pi@<IP>`, or a screen and keyboard).
+- Password: the team's rig password. `make add` asks for it once, the first time your computer meets this Pi. People also use it to log in by hand (`ssh pi@<IP>`, or a screen and keyboard).
 
-**Wi-Fi:** if the rig uses Wi-Fi, enter the network name (**SSID**) and password. Tick **Hidden SSID** only if the network is hidden. If the rig uses an Ethernet cable, skip Wi-Fi.
+**Wi-Fi:** if the rig uses Wi-Fi, enter the network name (**SSID**) and password. Tick **Hidden SSID** only if the network is hidden. If the rig uses an Ethernet cable, skip Wi-Fi. Imager may fill in the previous Pi's Wi-Fi password. The `iotroam` network uses one password per Pi, so type the password for this Pi.
 
 ## 6. Remote access
 
 Turn on **Enable SSH** and choose **Use password authentication**.
 
-> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts only that key, and `make onboard` stops with "the Pi accepts only keys, and not yours". If that happened, re-flash the card with password authentication selected.
+> **Check this one twice.** If your computer already has an SSH key, Imager may pre-select **public-key authentication**. That card then accepts only that key, and `make add` stops with "the Pi accepts only keys, and not yours". If that happened, re-flash the card with password authentication selected.
 
-You don't need to know anything about SSH keys: `make onboard` makes one for you, asks for the password once, and from then on uses the key.
+You don't need to know anything about SSH keys: `make add` uses the key your computer already has (or makes one if there is none), asks for the password once, and from then on uses the key.
 
 <details><summary>Optional: public-key authentication, so onboard asks nothing</summary>
 
-Choose **Use public-key authentication** and paste the line that `make imager-key` prints (on a Mac it is also on the clipboard). It ends with `npec <you>@<computer>`; Imager may offer a different key it found, so check. Then `make onboard` never asks for the password, and it turns password login back on for people. Other operators reach this Pi with `make add-key IP=...` (asks the rig password once).
+Choose **Use public-key authentication** and paste the line that `make imager-key` prints (on a Mac it is also on the clipboard). It ends with `npec <you>@<computer>`; Imager may offer a different key it found, so check. Then `make add` never asks for the password. Other operators reach this Pi with `make add IP=...` (asks the rig password once).
 </details>
 
 ## 7. Raspberry Pi Connect
@@ -69,7 +69,7 @@ Leave it **off**. The rigs don't use it.
 3. Wait for writing and verification. Verification can take a few minutes; don't skip it.
 4. Click **Finish** and take the card out.
 
-**Label the card and the rig** with the hostname (for example a sticker saying `npec-rig-04`).
+**Label the card and the rig** with the name you will give it in `make add` (for example a sticker saying `npec-rig-04`).
 
 ## 9. First boot
 
@@ -92,7 +92,7 @@ Try these in order:
    ```
    Raspberry Pi network (MAC) addresses usually start with `2c:cf:67`, `d8:3a:dd` or `88:a2:9e`.
 
-`make onboard` needs this IP. Use the IP even if `.local` works: it works for everyone on the team, Mac or Windows.
+`make add` needs this IP. Use the IP even if `.local` works: it works for everyone on the team, Mac or Windows.
 
 Next: [04-onboard-a-new-pi.md](./04-onboard-a-new-pi.md).
 

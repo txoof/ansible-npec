@@ -75,6 +75,30 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(rig.load_cache(self.path),
                          {"s8-standard": "aaaa0000bbbb1111", "d5-daylight": new_serial})
 
+    def test_a_host_with_no_vars_does_not_crash_the_list(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML + "        npec-rig-01:\n")
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+        self.assertIsNone(rig.cached_ip(self.path, "npec-rig-01"))
+
+    def test_a_list_with_no_final_newline_still_parses_after_a_save(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML.rstrip("\n"))
+        rig.save_entry(self.path, "s8-standard", ip="10.248.49.150", serial="aaaa0000bbbb1111",
+                       eth_mac="d8:3a:dd:00:00:01", wlan_mac="d8:3a:dd:00:00:02")
+        self.assertEqual(rig.load_cache(self.path),
+                         {"d5-daylight": D5_SERIAL, "s8-standard": "aaaa0000bbbb1111"})
+
+    def test_a_new_rig_lands_in_the_rigs_group_even_when_another_group_follows(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML + "    spares:\n      hosts:\n        spare-1: {ansible_host: 10.0.0.9}\n")
+        rig.save_entry(self.path, "s8-standard", ip="10.248.49.150", serial="aaaa0000bbbb1111",
+                       eth_mac="d8:3a:dd:00:00:01", wlan_mac="d8:3a:dd:00:00:02")
+        with open(self.path) as f:
+            children = yaml.safe_load(f)["all"]["children"]
+        self.assertIn("s8-standard", children["rigs"]["hosts"])
+        self.assertEqual(list(children["spares"]["hosts"]), ["spare-1"])
+
 
 class FakePi:
     """Stands in for the ssh connection to one Pi (the only thing faked). Records every call."""
@@ -253,6 +277,49 @@ class AddTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertEqual(pi.calls, ["connect", "facts"])
         self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+    def test_a_replacement_pi_that_takes_the_old_pis_address_can_take_over_the_name(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)  # d5-daylight listed at 10.248.49.131
+        new_serial = "0123456789abcdef"
+        # The new Pi answers at .131: that is itself, not the old Pi.
+        pi = FakePi(rig.PiFacts(serial=new_serial, hostname="raspberrypi", eth_mac="d8:3a:dd:00:00:03",
+                                wlan_mac="d8:3a:dd:00:00:04", record=None), old_pi_answers=True)
+        answers = iter(["d5-daylight", "yes"])
+        result = rig.add("10.248.49.131", pi, self.path, ask=lambda prompt: next(answers))
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": new_serial})
+
+    def test_a_record_that_belongs_to_another_pi_is_not_adopted_silently(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        # A card cloned from d5-daylight into a different Pi: the record says d5, the serial does not.
+        pi = FakePi(rig.PiFacts(serial="ffff000011112222", hostname="d5-daylight", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record={"name": "d5-daylight", "serial": D5_SERIAL}))
+        result = rig.add("10.248.49.160", pi, self.path, ask=None, has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_a_record_with_an_unusable_name_is_not_adopted(self):
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard", eth_mac=D5_ETH, wlan_mac=D5_WLAN,
+                                record={"name": "Bad Name: {x", "serial": D5_SERIAL}))
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_an_address_that_is_not_an_address_stops_before_any_connection(self):
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard"))
+        result = rig.add("10.0.0.1, x: y", pi, self.path, ask=None, has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertEqual(pi.calls, [])
+
+    def test_a_stop_does_not_claim_that_nothing_was_changed(self):
+        # Logging in puts this computer's key on the Pi, so "nothing was changed" would be untrue.
+        pi = FakePi(rig.PiFacts(serial="0123456789abcdef", hostname="raspberrypi", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record=None))
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertNotIn("Nothing was changed", result.message)
+
 
 class IdentityVarsTests(unittest.TestCase):
     def test_the_event_text_with_spaces_reaches_ansible_whole(self):
