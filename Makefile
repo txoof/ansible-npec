@@ -52,21 +52,20 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help help-all add list check-ansible ensure-key setup imager-key ping harden-ssh deploy health \
+.PHONY: help add list check-ansible ensure-key setup imager-key ping harden-ssh deploy health \
 	health-api health-system update-os update-app packages reboot poweroff nfs nfs-remove imgview lint
 
-help: ## Show the commands you need
-	@echo "make add IP=<address>      add a Pi to this computer (new, replaced card, or already running)"
-	@echo "make deploy HOST=<name>    install or update the rig app"
-	@echo "make list                  show the rigs this computer knows"
+help: ## Show every command
+	@echo "Everyday:"
+	@echo "  add            Add a Pi to this computer (new, replaced card, or already running): make add IP=<address>"
+	@echo "  deploy         Install or update the rig app: make deploy HOST=<name>"
+	@echo "  list           Show the rigs this computer knows and whether each answers"
 	@echo
-	@echo "Other commands: make help-all"
-
-help-all: ## Show every command
-	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
-	@echo
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
+	@echo "Everything else:"
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | grep -v -E '^(help|add|deploy|list):' | \
 		awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
+	@echo
+	@echo "Usage: make <command> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
 
 # The Python that runs Ansible also runs scripts/rig.py, so nothing extra is installed.
 ANSIBLE_PYTHON := $(shell head -n 1 "$$(command -v $(ANSIBLE))" 2>/dev/null | sed -n 's/^\#!\(.*python[0-9.]*\).*/\1/p')
