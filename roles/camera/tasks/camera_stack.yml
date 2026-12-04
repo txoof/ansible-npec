@@ -72,13 +72,45 @@
     label: "{{ item.key }} {{ item.value.version }}"
   when: camera_missing | length > 0
 
+# A fresh card can already have a newer libcamera (libcamera0.8 on cards imaged after
+# 2026-11-04). Its package name differs from the pinned libcamera0.7 and the two conflict, so
+# installing the pinned files removes it. That is the only removal we accept: simulate the install
+# first and stop if apt would remove anything else (the old --no-remove rule, kept for everything
+# except another libcamera0.N). --no-remove cannot be used for the real call: it refuses every
+# removal, this one included (txoof/ansible-npec#25).
+- name: Work out what installing the camera packages would remove
+  ansible.builtin.command:
+    argv: >-
+      {{ ['apt-get', '--simulate', 'install', '-y', '--allow-downgrades', '--allow-change-held-packages']
+         + (camera_debs.values() | map(attribute='url') | map('basename')
+            | map('regex_replace', '^', '/var/cache/npec-camera/') | list) }}
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  register: camera_plan
+  changed_when: false
+  check_mode: false
+  when: camera_missing | length > 0 and not ansible_check_mode
+
+- name: Stop if anything but another libcamera version would be removed
+  vars:
+    camera_removals: >-
+      {{ camera_plan.stdout_lines | select('match', '^Remv ')
+         | map('regex_replace', '^Remv (\S+).*$', '\1') | list }}
+    camera_unexpected: "{{ camera_removals | reject('match', '^libcamera0\\.[0-9]+$') | list }}"
+  ansible.builtin.assert:
+    that: camera_unexpected | length == 0
+    fail_msg: >-
+      Installing the pinned camera packages would also remove {{ camera_unexpected | join(', ') }}.
+      Only another libcamera0.N is expected to be replaced. Nothing was changed. Look at
+      apt-get --simulate install on the rig before going on.
+    quiet: true
+  when: camera_missing | length > 0 and not ansible_check_mode
+
 # Not the apt module: its deb: takes one file, and these need each other in the same call.
-# --no-remove: if other installed packages need newer versions than these, stop instead of
-# removing them.
 - name: Install the camera packages  # noqa: command-instead-of-module
   ansible.builtin.command:
     argv: >-
-      {{ ['apt-get', 'install', '-y', '--no-remove', '--allow-downgrades', '--allow-change-held-packages']
+      {{ ['apt-get', 'install', '-y', '--allow-downgrades', '--allow-change-held-packages']
          + (camera_debs.values() | map(attribute='url') | map('basename')
             | map('regex_replace', '^', '/var/cache/npec-camera/') | list) }}
   environment:
