@@ -52,14 +52,32 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy health \
+.PHONY: help help-all add list check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy health \
 	health-api health-system update-os update-app packages reboot poweroff nfs nfs-remove imgview forget-host lint
 
-help: ## Show this list
+help: ## Show the commands you need
+	@echo "make add IP=<address>      add a Pi to this computer (new, replaced card, or already running)"
+	@echo "make deploy HOST=<name>    install or update the rig app"
+	@echo "make list                  show the rigs this computer knows"
+	@echo
+	@echo "Other commands: make help-all"
+
+help-all: ## Show every command
 	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
 	@echo
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
+
+# The Python that runs Ansible also runs scripts/rig.py, so nothing extra is installed.
+ANSIBLE_PYTHON := $(shell head -n 1 "$$(command -v $(ANSIBLE))" 2>/dev/null | sed -n 's/^\#!\(.*python[0-9.]*\).*/\1/p')
+RIG_PYTHON     := $(or $(ANSIBLE_PYTHON),python3)
+
+add: check-ansible ensure-key ## Add a Pi to this computer: make add IP=10.248.49.102 [NAME=s8-standard]
+	@[ -n "$(IP)" ] || { echo "Usage: make add IP=10.248.49.102  [NAME=s8-standard]"; exit 1; }
+	@$(RIG_PYTHON) scripts/rig.py add "$(IP)" $(NAME)
+
+list: ## Show the rigs this computer knows and whether each answers
+	@$(RIG_PYTHON) scripts/rig.py list
 
 # Hidden helper: a clear message instead of "No such file or directory" when Ansible is missing.
 check-ansible:

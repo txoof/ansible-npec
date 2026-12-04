@@ -170,3 +170,95 @@ def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
     save_entry(cache_path, final, ip=ip, serial=facts.serial,
                eth_mac=facts.eth_mac, wlan_mac=facts.wlan_mac)
     return Result(ok=True, message=f"READY: {final} at {ip}")
+
+
+# ---------------------------------------------------------------------------------------------
+# The real Pi and the command line. Not unit tested: checked by hand on a development rig.
+# ---------------------------------------------------------------------------------------------
+import os  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCAL_YML = ROOT / "inventory" / "local.yml"
+OPERATOR_KEY = Path.home() / ".ssh" / "npec_ed25519"
+RIG_USER = "pi"
+RECORD = "/etc/npec-rig/onboarded.yml"
+
+_READ = (
+    "echo serial=$(tr -d '\\0' < /sys/firmware/devicetree/base/serial-number 2>/dev/null); "
+    "echo eth=$(cat /sys/class/net/eth0/address 2>/dev/null); "
+    "echo wlan=$(cat /sys/class/net/wlan0/address 2>/dev/null); "
+    "echo host=$(hostname); echo ---record; cat " + RECORD + " 2>/dev/null"
+)
+
+
+class RealPi:
+    """One Pi over ssh. Same four calls as the fake the tests use."""
+
+    def __init__(self, ip: str):
+        self.ip = ip
+
+    def _ssh(self, command: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["ssh", "-i", str(OPERATOR_KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+             "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10",
+             f"{RIG_USER}@{self.ip}", command],
+            capture_output=True, text=True)
+
+    def connect(self) -> None:
+        """Key login and passwordless sudo, asking for the rig password once if the key is new."""
+        # A re-imaged card has a new host key; the operator asked for this Pi, so drop the old one.
+        subprocess.run(["ssh-keygen", "-R", self.ip], capture_output=True)
+        done = subprocess.run([str(ROOT / "scripts" / "first-contact.sh"), self.ip, RIG_USER,
+                               str(OPERATOR_KEY)])
+        if done.returncode != 0:
+            raise SystemExit(1)
+
+    def facts(self) -> PiFacts:
+        out = self._ssh(_READ)
+        if out.returncode != 0:
+            raise SystemExit(f"Could not read the Pi at {self.ip}: {out.stderr.strip()}")
+        head, _, record_text = out.stdout.partition("---record")
+        values = dict(line.split("=", 1) for line in head.splitlines() if "=" in line)
+        record = yaml.safe_load(record_text) if record_text.strip() else None
+        return PiFacts(serial=values.get("serial", "").lower(), hostname=values.get("host", ""),
+                       record=record if isinstance(record, dict) and record.get("name") else None,
+                       eth_mac=values.get("eth", "").lower(), wlan_mac=values.get("wlan", "").lower())
+
+    def write_identity(self, name: str) -> None:
+        done = subprocess.run(["ansible-playbook", str(ROOT / "playbooks" / "identity.yml"),
+                               "-e", f"rig_name={name}", "-e", f"rig_ip={self.ip}"], cwd=ROOT)
+        if done.returncode != 0:
+            raise SystemExit("The Pi could not be named. The reason is in the red message above.")
+
+    def is_alive(self, ip: str) -> bool:
+        return subprocess.run(["ping", "-c", "1", "-W", "2", ip], capture_output=True).returncode == 0
+
+
+def main(argv: list[str]) -> int:
+    usage = "Usage: rig.py add <IP> [NAME]   |   rig.py list"
+    if len(argv) >= 2 and argv[0] == "add":
+        ip, name = argv[1], (argv[2] if len(argv) > 2 else None)
+        result = add(ip, RealPi(ip), str(LOCAL_YML), ask=input, name=name or None,
+                     has_terminal=sys.stdin.isatty())
+        print(result.message)
+        if result.ok:
+            print(f"Write the rig's name on its case. Next: make deploy HOST={result.message.split()[1]}")
+        return 0 if result.ok else 1
+    if argv == ["list"]:
+        cache = load_cache(str(LOCAL_YML))
+        if not cache:
+            print("No rigs on this computer yet. Add one:  make add IP=<address>")
+        for name in sorted(cache):
+            ip = cached_ip(str(LOCAL_YML), name) or "?"
+            up = ip != "?" and RealPi(ip).is_alive(ip)
+            print(f"{name:20} {ip:16} {'answers' if up else 'does not answer'}")
+        return 0
+    print(usage)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
