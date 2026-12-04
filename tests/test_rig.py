@@ -3,6 +3,7 @@
 Run from the repo root:  python3 -m unittest discover -s tests
 Expected values come from real cases, not from recomputing what the code does.
 """
+import json
 import os
 import subprocess
 import sys
@@ -251,6 +252,14 @@ class AddTests(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertEqual(pi.calls, ["connect", "facts"])
         self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+class IdentityVarsTests(unittest.TestCase):
+    def test_the_event_text_with_spaces_reaches_ansible_whole(self):
+        # Found on 10.248.49.131 (2026-12-04): `-e rig_event=rename from d5-daylight` kept only
+        # "rename", because ansible splits key=value text on spaces. JSON keeps it whole.
+        arg = rig.identity_extra_vars("t2-extreme", "10.248.49.131", "rename from d5-daylight")
+        self.assertEqual(json.loads(arg), {"rig_name": "t2-extreme", "rig_ip": "10.248.49.131",
+                                           "rig_event": "rename from d5-daylight"})
 
 
 class ReadCommandTests(unittest.TestCase):

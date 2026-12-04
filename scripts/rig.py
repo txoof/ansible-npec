@@ -4,6 +4,7 @@
 Standard library only (plus PyYAML, which Ansible already needs). The decisions are plain
 functions so they can be tested without a Pi; ssh and ansible are called by the caller.
 """
+import json
 import re
 
 import yaml  # Ansible requires PyYAML, so it is always present where Ansible is
@@ -201,6 +202,11 @@ def read_command(record_path: str = RECORD) -> str:
     )
 
 
+def identity_extra_vars(name: str, ip: str, event: str) -> str:
+    """The -e argument for playbooks/identity.yml, as JSON so spaces in the event text survive."""
+    return json.dumps({"rig_name": name, "rig_ip": ip, "rig_event": event})
+
+
 class RealPi:
     """One Pi over ssh. Same four calls as the fake the tests use."""
 
@@ -236,8 +242,7 @@ class RealPi:
 
     def write_identity(self, name: str, event: str = "add") -> None:
         done = subprocess.run(["ansible-playbook", str(ROOT / "playbooks" / "identity.yml"),
-                               "-e", f"rig_name={name}", "-e", f"rig_ip={self.ip}",
-                               "-e", f"rig_event={event}"], cwd=ROOT)
+                               "-e", identity_extra_vars(name, self.ip, event)], cwd=ROOT)
         if done.returncode != 0:
             raise SystemExit("The Pi could not be named. The reason is in the red message above.")
 
