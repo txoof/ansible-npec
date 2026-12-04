@@ -6,10 +6,9 @@
 # The user you created in Raspberry Pi Imager. The app runs as this user too.
 rig_user: pi
 ansible_user: "{{ rig_user }}"
-# Your own SSH key on this computer (the control node). make setup creates it; make add
-# puts it on a rig (asks the rig password once). Keys are never stored in this repo.
-# Must match private_key_file in ansible.cfg.
-npec_operator_key: "~/.ssh/npec_ed25519"
+# Your own SSH key on this computer (the control node): the one it already has, or a standard one
+# make add creates. make add puts it on a rig (asks the rig password once). Keys are never stored
+# in this repo.
 # Your own list of rigs, written by make add. Never in git (.gitignore).
 npec_local_inventory: "{{ playbook_dir }}/../inventory/local.yml"
 # Left on the Pi by make add: the Pi's own record of its name, when and by whom.

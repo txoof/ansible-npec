@@ -5,6 +5,7 @@ Expected values come from real cases, not from recomputing what the code does.
 """
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -260,6 +261,61 @@ class IdentityVarsTests(unittest.TestCase):
         arg = rig.identity_extra_vars("t2-extreme", "10.248.49.131", "rename from d5-daylight")
         self.assertEqual(json.loads(arg), {"rig_name": "t2-extreme", "rig_ip": "10.248.49.131",
                                            "rig_event": "rename from d5-daylight"})
+
+def make_key(directory, name, passphrase=""):
+    """A real key pair, made with ssh-keygen, the way an operator already has them."""
+    path = os.path.join(directory, name)
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", passphrase, "-C", "someone@laptop", "-f", path],
+                   check=True)
+    return pathlib.Path(path)
+
+
+def Path_read(path):
+    with open(path) as f:
+        return f.read()
+
+
+class KeyTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.ssh_dir = pathlib.Path(self.dir.name)
+
+    def test_an_existing_key_is_used_and_nothing_new_is_created(self):
+        existing = make_key(self.dir.name, "id_rsa")
+        before = sorted(os.listdir(self.dir.name))
+        chosen = rig.ensure_key(self.ssh_dir, comment="npec pi@testpi-02")
+        self.assertEqual(chosen, existing)
+        self.assertEqual(sorted(os.listdir(self.dir.name)), before)
+
+    def test_the_standard_ed25519_key_is_preferred_over_an_rsa_key(self):
+        make_key(self.dir.name, "id_rsa")
+        wanted = make_key(self.dir.name, "id_ed25519")
+        self.assertEqual(rig.ensure_key(self.ssh_dir, comment="npec pi@testpi-02"), wanted)
+
+    def test_with_no_key_a_standard_one_is_created_and_it_works(self):
+        chosen = rig.ensure_key(self.ssh_dir, comment="npec pi@testpi-02")
+        self.assertEqual(chosen, self.ssh_dir / "id_ed25519")
+        self.assertTrue((self.ssh_dir / "id_ed25519.pub").exists())
+        # A key that ssh-keygen can read with an empty passphrase has no passphrase.
+        check = subprocess.run(["ssh-keygen", "-y", "-P", "", "-f", str(chosen)], capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0)
+        self.assertIn("npec pi@testpi-02", (self.ssh_dir / "id_ed25519.pub").read_text())
+
+    def test_a_key_with_no_passphrase_needs_nothing_more(self):
+        key = make_key(self.dir.name, "id_ed25519")
+        self.assertIsNone(rig.key_problem(key, agent_keys=""))
+
+    def test_a_key_with_a_passphrase_that_the_agent_holds_is_fine(self):
+        key = make_key(self.dir.name, "id_ed25519", passphrase="correct horse")
+        agent_listing = Path_read(str(key) + ".pub")  # what ssh-add -L prints for a loaded key
+        self.assertIsNone(rig.key_problem(key, agent_keys=agent_listing))
+
+    def test_a_key_with_a_passphrase_that_is_not_loaded_says_to_run_ssh_add(self):
+        key = make_key(self.dir.name, "id_ed25519", passphrase="correct horse")
+        problem = rig.key_problem(key, agent_keys="")
+        self.assertIn("ssh-add", problem)
+        self.assertIn(str(key), problem)
 
 
 class ReadCommandTests(unittest.TestCase):

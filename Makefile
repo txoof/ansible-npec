@@ -12,10 +12,6 @@ ANSIBLE          ?= ansible
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_GALAXY   ?= ansible-galaxy
 ANSIBLE_LINT     ?= ansible-lint
-# Your own operator key (make setup creates it). It never leaves this computer and is never in
-# the repo: first-contact.sh puts its public half on each rig, using the rig password once.
-OPERATOR_KEY     := $(HOME)/.ssh/npec_ed25519
-OPERATOR_ID      := $(shell id -un)@$(shell hostname -s)
 RIG_USER         := pi
 
 comma := ,
@@ -85,14 +81,13 @@ check-ansible:
 		echo "Install it: docs/01-control-node-mac.md (Mac) or docs/02-control-node-windows.md (Windows)."; \
 		echo "Just installed it? Open a new terminal and try again."; exit 1; }
 
-# Hidden helper: create your operator key the first time.
-# Nobody has to know about SSH keys: setup and add call this.
-ensure-key:
-	@mkdir -p "$(HOME)/.ssh" && chmod 700 "$(HOME)/.ssh"
-	@[ -f "$(OPERATOR_KEY)" ] || { ssh-keygen -q -t ed25519 -N "" -C "npec $(OPERATOR_ID)" -f "$(OPERATOR_KEY)" && \
-		echo "Created your operator key $(OPERATOR_KEY)."; }
+# Hidden helper: use the SSH key this computer already has; make a standard one only if it has none.
+# Nobody has to know about SSH keys: setup and add call this. It stops, saying what to do, if the
+# key has a passphrase that ssh-agent has not unlocked.
+ensure-key: check-ansible
+	@$(RIG_PYTHON) scripts/rig.py key >/dev/null
 
-setup: check-ansible ensure-key ## Install the Ansible collections and create your operator key
+setup: check-ansible ensure-key ## Install the Ansible collections and make sure this computer has an SSH key
 	$(ANSIBLE_GALAXY) collection install -r requirements.yml
 	@$(ANSIBLE) --version | head -n 1
 
@@ -100,8 +95,8 @@ ping: check-ansible ## Check Ansible can log in to the rig(s)
 	$(ANSIBLE) $(PING_TARGET) -m ansible.builtin.ping $(ARGS)
 
 imager-key: ensure-key ## Print your public key, for Imager's public-key option (docs/03, optional)
-	@cat "$(OPERATOR_KEY).pub"
-	@if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$(OPERATOR_KEY).pub"; echo "(copied to the clipboard)"; fi
+	@cat "$$($(RIG_PYTHON) scripts/rig.py key).pub"
+	@if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$$($(RIG_PYTHON) scripts/rig.py key).pub"; echo "(copied to the clipboard)"; fi
 
 harden-ssh: check-ansible ## Switch off password SSH (only after make add worked)
 	$(NEED_TARGET)

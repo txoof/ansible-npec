@@ -6,6 +6,7 @@ functions so they can be tested without a Pi; ssh and ansible are called by the 
 """
 import json
 import re
+from pathlib import Path
 
 import yaml  # Ansible requires PyYAML, so it is always present where Ansible is
 from dataclasses import dataclass
@@ -184,11 +185,10 @@ def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
 import os  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
-from pathlib import Path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL_YML = ROOT / "inventory" / "local.yml"
-OPERATOR_KEY = Path.home() / ".ssh" / "npec_ed25519"
+SSH_DIR = Path.home() / ".ssh"
 RIG_USER = "pi"
 RECORD = "/etc/npec-rig/onboarded.yml"
 
@@ -200,6 +200,45 @@ def read_command(record_path: str = RECORD) -> str:
         "echo wlan=$(cat /sys/class/net/wlan0/address 2>/dev/null); "
         "echo host=$(hostname); echo ---record; cat " + record_path + " 2>/dev/null; true"
     )
+
+
+KEY_NAMES = ("id_ed25519", "id_ecdsa", "id_rsa")  # the names ssh itself tries, in its order
+
+
+def ensure_key(ssh_dir, comment: str):
+    """The key to use on this computer: one it already has, else a new standard one."""
+    for name in KEY_NAMES:
+        key = Path(ssh_dir) / name
+        if key.exists() and Path(f"{key}.pub").exists():
+            return key
+    ssh_dir = Path(ssh_dir)
+    ssh_dir.mkdir(mode=0o700, exist_ok=True)
+    key = ssh_dir / "id_ed25519"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", comment, "-f", str(key)], check=True)
+    return key
+
+
+def key_problem(key, agent_keys: str) -> str | None:
+    """Why this key cannot log in without someone typing, or None. `agent_keys` is `ssh-add -L`."""
+    plain = subprocess.run(["ssh-keygen", "-y", "-P", "", "-f", str(key)], capture_output=True)
+    if plain.returncode == 0:
+        return None  # no passphrase
+    blob = Path(f"{key}.pub").read_text().split()[1]
+    if blob in agent_keys:
+        return None  # the passphrase is already unlocked in ssh-agent
+    return (f"Your key {key} has a passphrase and is not loaded in ssh-agent, so it cannot log in "
+            f"by itself. Run:  ssh-add {key}  then run this again.")
+
+
+def operator_key() -> Path:
+    """This computer's key: one it already has, else a new standard one. Stops if it needs typing."""
+    who = f"{os.environ.get('USER', 'operator')}@{subprocess.run(['hostname', '-s'], capture_output=True, text=True).stdout.strip()}"
+    key = ensure_key(SSH_DIR, comment=f"npec {who}")
+    listing = subprocess.run(["ssh-add", "-L"], capture_output=True, text=True).stdout
+    problem = key_problem(key, agent_keys=listing)
+    if problem:
+        raise SystemExit(problem)
+    return key
 
 
 def identity_extra_vars(name: str, ip: str, event: str) -> str:
@@ -215,17 +254,17 @@ class RealPi:
 
     def _ssh(self, command: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            ["ssh", "-i", str(OPERATOR_KEY), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+            ["ssh", "-o", "BatchMode=yes", "-o", "IdentityFile=~/.ssh/npec_ed25519",
              "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10",
              f"{RIG_USER}@{self.ip}", command],
             capture_output=True, text=True)
 
     def connect(self) -> None:
         """Key login and passwordless sudo, asking for the rig password once if the key is new."""
+        key = operator_key()
         # A re-imaged card has a new host key; the operator asked for this Pi, so drop the old one.
         subprocess.run(["ssh-keygen", "-R", self.ip], capture_output=True)
-        done = subprocess.run([str(ROOT / "scripts" / "first-contact.sh"), self.ip, RIG_USER,
-                               str(OPERATOR_KEY)])
+        done = subprocess.run([str(ROOT / "scripts" / "first-contact.sh"), self.ip, RIG_USER, str(key)])
         if done.returncode != 0:
             raise SystemExit(1)
 
@@ -251,7 +290,10 @@ class RealPi:
 
 
 def main(argv: list[str]) -> int:
-    usage = "Usage: rig.py add <IP> [NAME]   |   rig.py list"
+    usage = "Usage: rig.py add <IP> [NAME]   |   rig.py list   |   rig.py key"
+    if argv == ["key"]:
+        print(operator_key())
+        return 0
     if len(argv) >= 2 and argv[0] == "add":
         ip, name = argv[1], (argv[2] if len(argv) > 2 else None)
         result = add(ip, RealPi(ip), str(LOCAL_YML), ask=input, name=name or None,
