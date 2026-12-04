@@ -1,5 +1,5 @@
 ---
-# Each operator's key is put on the rig by scripts/first-contact.sh (make onboard, make add-key),
+# Each operator's key is put on the rig by scripts/first-contact.sh (make add),
 # from that operator's own computer. Keys are never stored in this repo.
 
 - name: Let the rig user use sudo without a password
@@ -12,7 +12,7 @@
     validate: /usr/sbin/visudo -cf %s
 
 # sshd uses the FIRST value it reads. 10-npec.conf sorts before 50-cloud-init.conf (written by
-# Imager), so ours wins. Written only if it is missing (force: false), so re-running onboard
+# Imager), so ours wins. Written only if it is missing (force: false), so re-running make add
 # never undoes harden-ssh.
 - name: Write the SSH server settings
   ansible.builtin.template:

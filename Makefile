@@ -12,10 +12,6 @@ ANSIBLE          ?= ansible
 ANSIBLE_PLAYBOOK ?= ansible-playbook
 ANSIBLE_GALAXY   ?= ansible-galaxy
 ANSIBLE_LINT     ?= ansible-lint
-# Your own operator key (make setup creates it). It never leaves this computer and is never in
-# the repo: first-contact.sh puts its public half on each rig, using the rig password once.
-OPERATOR_KEY     := $(HOME)/.ssh/npec_ed25519
-OPERATOR_ID      := $(shell id -un)@$(shell hostname -s)
 RIG_USER         := pi
 
 comma := ,
@@ -52,14 +48,31 @@ CONFIRM_FLEET = @if [ -z "$(HOST)$(IP)" ]; then \
 	read answer; [ "$$answer" = yes ] || { echo "Stopped."; exit 1; }; fi
 
 .DEFAULT_GOAL := help
-.PHONY: help check-ansible ensure-key setup onboard rename imager-key add-key ping harden-ssh deploy health \
-	health-api health-system update-os update-app packages reboot poweroff nfs nfs-remove imgview forget-host lint
+.PHONY: help add list check-ansible ensure-key setup imager-key ping harden-ssh deploy health \
+	health-api health-system update-os update-app packages reboot poweroff nfs nfs-remove imgview lint
 
-help: ## Show this list
-	@echo "Usage: make <target> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
+help: ## Show every command
+	@echo "Everyday:"
+	@echo "  add            Add a Pi to this computer (new, replaced card, or already running): make add IP=<address>"
+	@echo "  deploy         Install or update the rig app: make deploy HOST=<name>"
+	@echo "  list           Show the rigs this computer knows and whether each answers"
 	@echo
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
+	@echo "Everything else:"
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | grep -v -E '^(help|add|deploy|list):' | \
 		awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
+	@echo
+	@echo "Usage: make <command> [HOST=name | IP=address] [BATCH=n] [ARGS=\"...\"]"
+
+# The Python that runs Ansible also runs scripts/rig.py, so nothing extra is installed.
+ANSIBLE_PYTHON := $(shell head -n 1 "$$(command -v $(ANSIBLE))" 2>/dev/null | sed -n 's/^\#!\(.*python[0-9.]*\).*/\1/p')
+RIG_PYTHON     := $(or $(ANSIBLE_PYTHON),python3)
+
+add: check-ansible ensure-key ## Add a Pi to this computer: make add IP=10.248.49.102 [NAME=s8-standard]
+	@[ -n "$$IP" ] || { echo "Usage: make add IP=10.248.49.102  [NAME=s8-standard]"; exit 1; }
+	@$(RIG_PYTHON) scripts/rig.py add "$$IP" "$$NAME"
+
+list: ## Show the rigs this computer knows and whether each answers
+	@$(RIG_PYTHON) scripts/rig.py list
 
 # Hidden helper: a clear message instead of "No such file or directory" when Ansible is missing.
 check-ansible:
@@ -68,41 +81,24 @@ check-ansible:
 		echo "Install it: docs/01-control-node-mac.md (Mac) or docs/02-control-node-windows.md (Windows)."; \
 		echo "Just installed it? Open a new terminal and try again."; exit 1; }
 
-# Hidden helper: create your operator key the first time.
-# Nobody has to know about SSH keys: setup, onboard and add-key all call this.
-ensure-key:
-	@mkdir -p "$(HOME)/.ssh" && chmod 700 "$(HOME)/.ssh"
-	@[ -f "$(OPERATOR_KEY)" ] || { ssh-keygen -q -t ed25519 -N "" -C "npec $(OPERATOR_ID)" -f "$(OPERATOR_KEY)" && \
-		echo "Created your operator key $(OPERATOR_KEY)."; }
+# Hidden helper: use the SSH key this computer already has; make a standard one only if it has none.
+# Nobody has to know about SSH keys: setup and add call this. It stops, saying what to do, if the
+# key has a passphrase that ssh-agent has not unlocked.
+ensure-key: check-ansible
+	@$(RIG_PYTHON) scripts/rig.py key >/dev/null
 
-setup: check-ansible ensure-key ## Install the Ansible collections and create your operator key
+setup: check-ansible ensure-key ## Install the Ansible collections and make sure this computer has an SSH key
 	$(ANSIBLE_GALAXY) collection install -r requirements.yml
 	@$(ANSIBLE) --version | head -n 1
 
 ping: check-ansible ## Check Ansible can log in to the rig(s)
 	$(ANSIBLE) $(PING_TARGET) -m ansible.builtin.ping $(ARGS)
 
-onboard: check-ansible ## Add a Pi to the fleet: make onboard IP=10.248.49.102 [NAME=s8-standard to set or change its name]
-	@if [ -z "$(IP)" ]; then \
-		echo "Usage: make onboard IP=10.248.49.102  [NAME=s8-standard]  (docs/04-onboard-a-new-pi.md)"; exit 1; fi
-	@$(MAKE) --no-print-directory ensure-key
-	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
-	@$(ANSIBLE_PLAYBOOK) playbooks/onboard.yml $(if $(NAME),-e rig_name=$(NAME)) $(if $(UPDATE),-e onboard_update_flag=$(UPDATE)) $(if $(ANSWER),-e onboard_answer=$(ANSWER)) -e rig_ip=$(IP) $(ARGS) \
-		|| { printf '\n\033[1;31m%s\033[0m\n\n' "ONBOARD STOPPED: $(IP) was not onboarded. The reason is in the red message above (look for 'fatal')."; exit 1; }
-
 imager-key: ensure-key ## Print your public key, for Imager's public-key option (docs/03, optional)
-	@cat "$(OPERATOR_KEY).pub"
-	@if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$(OPERATOR_KEY).pub"; echo "(copied to the clipboard)"; fi
+	@cat "$$($(RIG_PYTHON) scripts/rig.py key).pub"
+	@if command -v pbcopy >/dev/null 2>&1; then pbcopy < "$$($(RIG_PYTHON) scripts/rig.py key).pub"; echo "(copied to the clipboard)"; fi
 
-add-key: ensure-key ## Reach a rig this computer has never logged in to (asks its password once): make add-key IP=...
-	@[ -n "$(IP)" ] || { echo "Usage: make add-key IP=10.248.49.102"; exit 1; }
-	@scripts/first-contact.sh "$(IP)" $(RIG_USER) "$(OPERATOR_KEY)"
-
-rename: check-ansible ## Give a rig a new name (it moved chamber): make rename HOST=npec-rig-04 NAME=s8-standard
-	@[ -n "$(HOST)" ] && [ -n "$(NAME)" ] || { echo "Usage: make rename HOST=<current name> NAME=<new name>"; exit 1; }
-	$(ANSIBLE_PLAYBOOK) playbooks/rename.yml -e rig_old=$(HOST) -e rig_new=$(NAME) $(if $(RENAME),-e rename_confirm=$(RENAME)) $(ARGS)
-
-harden-ssh: check-ansible ## Switch off password SSH (only after onboard worked)
+harden-ssh: check-ansible ## Switch off password SSH (only after make add worked)
 	$(NEED_TARGET)
 	$(PLAY) playbooks/harden-ssh.yml
 
@@ -147,14 +143,6 @@ nfs-remove: check-ansible ## Remove the NFS share from the rig
 
 imgview: check-ansible ## The one scratch viewer on the controller (testpi-02:8001, ~/scratch); never on a rig
 	$(ANSIBLE_PLAYBOOK) -i 'testpi-02,' -c local playbooks/imgview.yml $(ARGS)
-
-forget-host: ## Forget a rig's old SSH host key after re-imaging (HOST= or IP=)
-	$(NEED_TARGET)
-	@for n in $(NAMES); do \
-		ssh-keygen -R "$$n"; \
-		case "$$n" in *[!0-9.]*) ssh-keygen -R "$$n.local" ;; esac; \
-	done
-	@echo "If the rig is listed by IP in inventory/local.yml, also run: make forget-host IP=<its IP>"
 
 lint: check-ansible ## Check every playbook for mistakes (syntax check + ansible-lint)
 	@for p in playbooks/[!_]*.yml; do \

@@ -16,7 +16,7 @@
             else []) }}
     health_warn: >-
       {{ health_warn
-         + (['no serial in inventory/local.yml: make onboard IP=' ~ ansible_host | default('?') ~ ' UPDATE=yes']
+         + (['no serial in inventory/local.yml: make add IP=' ~ ansible_host | default('?')]
             if rig_serial is not defined and inventory_hostname is not match('^[0-9.]+$') else []) }}
 
 - name: Read uptime, throttling, temperature, disk, memory and failed units

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Make sure this computer can manage a Pi: log in with the operator key, and use sudo without a
-# password. Used by make onboard and make add-key before any playbook runs.
+# password. Used by make add before any playbook runs.
 #
 #   scripts/first-contact.sh <IP> <user> <private key file>
 #
@@ -52,7 +52,7 @@ else
             case $out in
                 *"REMOTE HOST IDENTIFICATION HAS CHANGED"*|*"Host key verification failed"*)
                     echo "Cause: this computer knew a different Pi (or an older SD card) at $ip."
-                    echo "Fix:   make forget-host IP=$ip   then run the same command again."
+                    echo "Fix:   ssh-keygen -R $ip   then run the same command again."
                     ;;
                 *"Connection refused"*)
                     echo "Cause: $ip answers, but SSH is not running on it."

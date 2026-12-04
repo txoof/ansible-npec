@@ -76,7 +76,7 @@ make setup
 
 ```sh
 ansible-galaxy collection install -r requirements.yml
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/npec_ed25519    # only if the file does not exist yet
+ssh-keygen -t ed25519 -N ""    # only if you have no SSH key yet (no ~/.ssh/id_ed25519)
 ```
 </details>
 

@@ -1,0 +1,47 @@
+---
+# Give a Pi its name and leave its own record on it. Run by scripts/rig.py (make add) when the Pi
+# has no record of its own (a new Pi or a new SD card). The name is already decided and checked
+# there; this only writes it on the Pi:
+#   ansible-playbook playbooks/identity.yml -e rig_name=s8-standard -e rig_ip=10.248.49.102
+- name: Remember the Pi by its name and address
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check the name and address were given
+      ansible.builtin.assert:
+        that:
+          - rig_name | default('') | length > 0
+          - rig_ip | default('') | length > 0
+        quiet: true
+
+    - name: Add the Pi as {{ rig_name }}
+      ansible.builtin.add_host:
+        name: "{{ rig_name }}"
+        ansible_host: "{{ rig_ip }}"
+        groups: identity_target
+      changed_when: false
+
+- name: Open the Pi for the operator, name it and leave its record
+  hosts: identity_target
+  become: true
+  gather_facts: false
+  roles:
+    - ssh_access
+  tasks:
+    - name: Read the serial number and MAC addresses
+      ansible.builtin.import_tasks: ../roles/health/tasks/read_identity.yml
+
+    - name: Rename the Pi
+      ansible.builtin.import_role:
+        name: base
+        tasks_from: hostname
+
+    - name: Leave the record file on the Pi
+      ansible.builtin.import_role:
+        name: base
+        tasks_from: marker
+      vars:
+        marker_event: "{{ rig_event | default('add') }}"
+  post_tasks:
+    - name: Apply handlers now (SSH settings, avahi)
+      ansible.builtin.meta: flush_handlers

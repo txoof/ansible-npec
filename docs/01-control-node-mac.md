@@ -84,13 +84,13 @@ From now on, always run `make` commands from inside `~/ansible-npec`.
 make setup
 ```
 
-This installs the Ansible add-ons the playbooks need (from `requirements.yml`), checks that `ansible-playbook` is there, and creates your operator key `~/.ssh/npec_ed25519` ([what that is](./00-how-this-works.md#ssh-keys-in-plain-words)).
+This installs the Ansible add-ons the playbooks need (from `requirements.yml`), checks that `ansible-playbook` is there, and makes sure this computer has an SSH key: it uses the one you already have (`~/.ssh/id_ed25519` or similar) and makes a standard one only if there is none ([what that is](./00-how-this-works.md#ssh-keys-in-plain-words)).
 
 <details><summary>Without make</summary>
 
 ```sh
 ansible-galaxy collection install -r requirements.yml
-ssh-keygen -t ed25519 -N "" -f ~/.ssh/npec_ed25519    # only if the file does not exist yet
+ssh-keygen -t ed25519 -N ""    # only if you have no SSH key yet (no ~/.ssh/id_ed25519)
 ```
 </details>
 

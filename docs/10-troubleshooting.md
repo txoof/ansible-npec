@@ -3,7 +3,7 @@
 Add `ARGS=-v` (or `-vvv`) to any `make` command to see more detail.
 
 ## "REMOTE HOST IDENTIFICATION HAS CHANGED" / host key verification failed
-The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-rig-01` (and `IP=` if you used one), then onboard again (a re-imaged card is a new Pi to onboard). See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
+The Pi was re-imaged, so it has a new host key. Run `make add IP=<its IP>`. It removes the old host key for that address by itself, then press Enter at the name question to keep the rig's name. See [09](./09-adding-replacing-a-pi.md). If you did **not** re-image it, stop and ask: something else may be answering on that address.
 
 ## UNREACHABLE / "Could not resolve hostname npec-rig-01.local"
 - Is the Pi on, with the green light flickering? First boot takes a few minutes.
@@ -11,8 +11,8 @@ The Pi was re-imaged, so it has a new host key. Run `make forget-host HOST=npec-
 - Same network? A guest Wi-Fi often blocks devices from seeing each other.
 
 ## "Permission denied (publickey,password)"
-- During `onboard`: wrong password. It is the one you typed in Imager for user `pi`.
-- After onboarding, from a computer that never met this rig, or after losing `~/.ssh/npec_ed25519`: run `make setup`, then `make add-key IP=<its IP>` (asks the rig password once). If `harden-ssh` was run on that rig, the password no longer works over SSH and only re-imaging gets you back in.
+- During `make add`: wrong password. It is the rig password for user `pi`.
+- After adding a rig, from a computer that never met it, or after losing your SSH key: run `make add IP=<its IP>` (asks the rig password once). If `harden-ssh` was run on that rig, the password no longer works over SSH and only re-imaging gets you back in.
 
 ## "Could not get lock /var/lib/dpkg/lock-frontend" / dpkg lock
 Something else is using apt, usually first-boot setup or the daily apt timer on a fresh Pi. Wait 5 minutes and run the same command again. Deploy already waits for first-boot setup (`cloud-init status --wait`).
@@ -53,23 +53,23 @@ Install make ([01](./01-control-node-mac.md), [02](./02-control-node-windows.md)
 ## ansible ignores ansible.cfg ("[WARNING]: Ansible is being run in a world writable directory")
 You are on WSL under `/mnt/c/...`. Clone the repo into your Linux home (`~/ansible-npec`) instead ([02](./02-control-node-windows.md)).
 
-## onboard: "WHICH NAME?" or "NOT ONBOARDED: no name chosen"
-Your list knows this Pi (by its serial number) under another name than the SD card or `NAME=` gives. Usually Imager pre-filled an old hostname. Choose the name the rig should have; the message prints the commands (`ANSWER=1` keeps the list name, `ANSWER=2` takes the new one, or give another name with `NAME=<name> ANSWER=<name>`; you can also type that name at the prompt).
+## make add: "Name for this rig? [default]:" (asks for a name)
+This is a new Pi, or a card you have just flashed, so it has no record yet. Press Enter to take the default: the name your list has for this Pi, or the hostname on the card if that is a valid name. Or type a name. Names use only lowercase letters, digits and hyphens, 1 to 63 characters, no hyphen at the start or end.
 
-## onboard: "ALREADY ONBOARDED: this Pi is the rig npec-rig-03"
-The Pi has the onboard marker file, so it is set up already. The message lists what to do: `make rename` if it moved chamber, `make onboard IP=... UPDATE=yes` if your list is missing it or has an old IP, or re-image the card to start over as a new rig.
+## make add: name refused
+`raspberrypi`, `pi`, and names with capitals or other characters are refused. Nothing is changed. Run `make add IP=<ip> NAME=<rig name>` with a valid name (the chamber name, the one on the case).
 
-## onboard: "This Pi is called ..., which is not a rig name yet"
-Imager's default `raspberrypi` was kept, or the hostname has capitals or characters other than lowercase letters, digits and hyphens. Run `make onboard NAME=<rig name> IP=...` with the chamber name (the one on the case). Onboard renames the Pi.
+## make add: "<name> was Pi <serial>. This Pi takes over the name. Type yes:"
+The name you chose is already used in your list by another Pi. If this is the new Pi for that chamber, type `yes`. If the old Pi still answers on its address, `make add` stops and says to power the old Pi off first. Power it off, then run `make add IP=<ip>` again.
 
-## onboard: "npec-rig-01 is already a different Pi"
-The name belongs to another board. Pick another name. If the old Pi is gone for good, delete its line from `inventory/local.yml` first ([09](./09-adding-replacing-a-pi.md#retire-a-rig)).
+## make add: "NOT ADDED ... Nothing was changed."
+The command ran without a terminal, so it could not ask for the name. Run the command it prints, with `NAME=` added, in a terminal window: `make add IP=<ip> NAME=<name>`.
 
 ## health: "FAIL WRONG PI: ... is serial ..., inventory says ..."
-The IP in `inventory/local.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make onboard IP=<new IP> UPDATE=yes` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). DHCP reservations, if you can get them, stop this.
+The IP in `inventory/local.yml` now belongs to a different Pi (DHCP gave it away). Find the rig's new IP and run `make add IP=<new IP>` ([09](./09-adding-replacing-a-pi.md#a-rig-got-a-new-ip-address)). DHCP reservations, if you can get them, stop this.
 
 ## health: "no serial in inventory/local.yml"
-The rig was added to the inventory by hand. Run `make onboard IP=<its IP> UPDATE=yes` once to record its serial number (without `UPDATE=yes` if it was never onboarded).
+The rig was added to the inventory by hand. Run `make add IP=<its IP>` once to record its serial number.
 
 ## health: WARN failed units: systemd-time-wait-sync.service
 The rig booted without a network, or no time server answered within 120 s. The app started anyway, on the Pi's own clock, so photo times may be off (app #62). Check the network (cable, switch, DHCP). The WARN clears at the next boot with a network. To see what happened: `journalctl -b -u systemd-time-wait-sync` on the rig.
