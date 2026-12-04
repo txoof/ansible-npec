@@ -1,6 +1,6 @@
 ---
 # Rename the rig to its inventory name (skipped with make ... IP=, which has no name).
-# Used by site.yml (base) and onboard.yml.
+# Used by site.yml (base) and identity.yml (make add).
 #
 # Imager's first-boot setup (cloud-init) re-applies the hostname and rewrites /etc/hosts at EVERY
 # boot, from a copy of user-data it cached on first boot (editing user-data alone does not help).

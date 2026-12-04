@@ -6,14 +6,14 @@
 # The user you created in Raspberry Pi Imager. The app runs as this user too.
 rig_user: pi
 ansible_user: "{{ rig_user }}"
-# Your own SSH key on this computer (the control node). make setup creates it; make onboard or
-# make add-key puts it on a rig (asks the rig password once). Keys are never stored in this repo.
+# Your own SSH key on this computer (the control node). make setup creates it; make add
+# puts it on a rig (asks the rig password once). Keys are never stored in this repo.
 # Must match private_key_file in ansible.cfg.
 npec_operator_key: "~/.ssh/npec_ed25519"
-# Your own list of rigs, written by make onboard. Never in git (.gitignore).
+# Your own list of rigs, written by make add. Never in git (.gitignore).
 npec_local_inventory: "{{ playbook_dir }}/../inventory/local.yml"
-# Left on the Pi by make onboard (and updated by make rename): says the Pi is an onboarded rig,
-# its name, when and by whom. Onboard reads it to spot a Pi that is already onboarded.
+# Left on the Pi by make add: the Pi's own record of its name, when and by whom.
+# make add reads it to spot a Pi that already has its name.
 npec_onboard_marker: /etc/npec-rig/onboarded.yml
 
 # --- Base system ---------------------------------------------------------------------------

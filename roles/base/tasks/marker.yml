@@ -1,7 +1,7 @@
 ---
-# Write the onboard marker file (npec_onboard_marker) on the Pi. Used by onboard.yml and rename.yml.
+# Write the Pi's own record file (npec_onboard_marker). Used by identity.yml (make add).
 # Keeps first_onboarded_utc from an existing file. Needs become.
-# Set marker_event to say what happened: "onboard" or "rename from <old name>".
+# Set marker_event to say what happened: "add" or "rename from <old name>".
 - name: Read the existing marker file
   ansible.builtin.slurp:
     src: "{{ npec_onboard_marker }}"
@@ -36,8 +36,8 @@
     group: root
     mode: "0644"
     content: |
-      # This Pi is an onboarded NPEC rig. Written by ansible-npec (make onboard / make rename);
-      # do not edit. make onboard reads it to recognise a Pi that is already onboarded.
+      # This Pi is an NPEC rig. Written by ansible-npec (make add);
+      # do not edit. make add reads it to recognise a Pi that already has its name.
       name: {{ inventory_hostname }}
       serial: "{{ rig_serial_seen }}"
       first_onboarded_utc: "{{ marker_old.first_onboarded_utc | default(marker_now) }}"

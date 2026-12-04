@@ -4,7 +4,7 @@
 #   rig_eth_mac_seen   MAC address of eth0 (fixed on the board, readable with no cable)
 #   rig_wlan_mac_seen  MAC address of wlan0
 #   rig_iface_seen     the interface it uses to reach the network right now (eth0 or wlan0)
-# Used by onboard.yml (to refuse duplicates) and health (to spot an address that moved).
+# Used by identity.yml (make add) and health (to spot an address that moved).
 - name: Read the serial number, MAC addresses and active interface
   ansible.builtin.shell:
     cmd: |

@@ -2,7 +2,7 @@
 # Opt-in: switch off password SSH so only keys already on the rig get in.
 #   make harden-ssh HOST=npec-rig-01
 # This playbook itself logs in with the key, so if it gets past "Gathering Facts" key login works.
-# After this, make add-key no longer works on that rig (it needs the password), and a rig whose
+# After this, make add no longer works on a new computer for that rig (it needs the password), and a rig whose
 # keys are all lost must be re-imaged.
 - name: Target
   ansible.builtin.import_playbook: _target.yml
