@@ -5,13 +5,210 @@ Expected values come from real cases, not from recomputing what the code does.
 """
 import os
 import sys
+import tempfile
 import unittest
+
+import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import rig  # noqa: E402
 
 # A real Pi: the one at 10.248.49.131, onboarded as d5-daylight on 2026-11-16.
 D5_SERIAL = "4f59456bc733ef32"
+
+# inventory/local.yml exactly as it is on the controller (copied 2026-12-04).
+REAL_LOCAL_YML = """---
+# YOUR rigs: make onboard writes one line per rig here. This file stays on this computer
+# (it is in .gitignore), so git pull never touches it. If it is lost,
+# make onboard IP=<ip> for each rig writes it again.
+all:
+  children:
+    rigs:
+      hosts:
+        d5-daylight: {ansible_host: 10.248.49.131, rig_serial: "4f59456bc733ef32", rig_eth_mac: "88:a2:9e:2e:b1:e0", rig_wlan_mac: "88:a2:9e:2e:b1:e2"}
+"""
+
+
+class CacheTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = os.path.join(self.dir.name, "local.yml")
+
+    def test_load_cache_reads_the_name_and_serial_of_each_rig(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_a_computer_with_no_list_yet_has_an_empty_cache(self):
+        self.assertEqual(rig.load_cache(self.path), {})
+
+    def test_saving_a_rig_creates_a_list_in_the_shape_ansible_reads(self):
+        rig.save_entry(self.path, "d5-daylight", ip="10.248.49.131", serial=D5_SERIAL,
+                       eth_mac="88:a2:9e:2e:b1:e0", wlan_mac="88:a2:9e:2e:b1:e2")
+        with open(self.path) as f:
+            hosts = yaml.safe_load(f)["all"]["children"]["rigs"]["hosts"]
+        self.assertEqual(hosts["d5-daylight"], {
+            "ansible_host": "10.248.49.131", "rig_serial": D5_SERIAL,
+            "rig_eth_mac": "88:a2:9e:2e:b1:e0", "rig_wlan_mac": "88:a2:9e:2e:b1:e2"})
+
+    def test_the_same_pi_saved_under_a_new_name_replaces_its_old_line(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        rig.save_entry(self.path, "standard", ip="10.248.49.131", serial=D5_SERIAL,
+                       eth_mac="88:a2:9e:2e:b1:e0", wlan_mac="88:a2:9e:2e:b1:e2")
+        self.assertEqual(rig.load_cache(self.path), {"standard": D5_SERIAL})
+        with open(self.path) as f:
+            self.assertIn("# YOUR rigs:", f.read())
+
+    def test_a_replacement_pi_takes_over_a_name_and_other_rigs_are_left_alone(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        rig.save_entry(self.path, "s8-standard", ip="10.248.49.150", serial="aaaa0000bbbb1111",
+                       eth_mac="d8:3a:dd:00:00:01", wlan_mac="d8:3a:dd:00:00:02")
+        new_serial = "0123456789abcdef"
+        rig.save_entry(self.path, "d5-daylight", ip="10.248.49.160", serial=new_serial,
+                       eth_mac="d8:3a:dd:00:00:03", wlan_mac="d8:3a:dd:00:00:04")
+        self.assertEqual(rig.load_cache(self.path),
+                         {"s8-standard": "aaaa0000bbbb1111", "d5-daylight": new_serial})
+
+
+class FakePi:
+    """Stands in for the ssh connection to one Pi (the only thing faked). Records every call."""
+
+    def __init__(self, facts, old_pi_answers=False):
+        self.facts_value = facts
+        self.old_pi_answers = old_pi_answers
+        self.calls = []
+
+    def is_alive(self, ip):
+        self.calls.append(("is_alive", ip))
+        return self.old_pi_answers
+
+    def connect(self):
+        self.calls.append("connect")
+
+    def facts(self):
+        self.calls.append("facts")
+        return self.facts_value
+
+    def write_identity(self, name):
+        self.calls.append(("write_identity", name))
+
+
+D5_ETH, D5_WLAN = "88:a2:9e:2e:b1:e0", "88:a2:9e:2e:b1:e2"
+
+
+class AddTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = os.path.join(self.dir.name, "local.yml")
+
+    def test_a_pi_with_a_record_asks_nothing_and_nothing_is_written_to_it(self):
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard", eth_mac=D5_ETH, wlan_mac=D5_WLAN,
+                                record={"name": "d5-daylight", "serial": D5_SERIAL}))
+
+        def ask(prompt):
+            raise AssertionError("a Pi with a record must not be asked anything")
+
+        result = rig.add("10.248.49.131", pi, self.path, ask=ask)
+        self.assertTrue(result.ok)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_a_reimaged_card_of_a_known_pi_gets_the_listed_name_when_enter_is_pressed(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record=None))
+        asked = []
+
+        def ask(prompt):
+            asked.append(prompt)
+            return ""  # the operator presses Enter
+
+        result = rig.add("10.248.49.131", pi, self.path, ask=ask)
+        self.assertTrue(result.ok)
+        self.assertEqual(len(asked), 1)
+        self.assertIn("d5-daylight", asked[0])
+        self.assertEqual(pi.calls, ["connect", "facts", ("write_identity", "d5-daylight")])
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_a_refused_name_changes_nothing_on_the_pi_or_in_the_list(self):
+        pi = FakePi(rig.PiFacts(serial="0123456789abcdef", hostname="raspberrypi", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record=None))
+        result = rig.add("10.248.49.131", pi, self.path, ask=lambda prompt: "pi")
+        self.assertFalse(result.ok)
+        self.assertIn("'pi'", result.message)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_a_replacement_pi_takes_over_the_name_after_yes(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        new_serial = "0123456789abcdef"
+        pi = FakePi(rig.PiFacts(serial=new_serial, hostname="raspberrypi", eth_mac="d8:3a:dd:00:00:03",
+                                wlan_mac="d8:3a:dd:00:00:04", record=None))
+        answers = iter(["d5-daylight", "yes"])
+        asked = []
+
+        def ask(prompt):
+            asked.append(prompt)
+            return next(answers)
+
+        result = rig.add("10.248.49.160", pi, self.path, ask=ask)
+        self.assertTrue(result.ok)
+        self.assertIn(D5_SERIAL, asked[1])  # the take-over question names the Pi being replaced
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": new_serial})
+        self.assertIn(("write_identity", "d5-daylight"), pi.calls)
+
+    def test_a_takeover_stops_and_changes_nothing_while_the_old_pi_still_answers(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial="0123456789abcdef", hostname="raspberrypi", eth_mac="d8:3a:dd:00:00:03",
+                                wlan_mac="d8:3a:dd:00:00:04", record=None), old_pi_answers=True)
+        answers = iter(["d5-daylight", "yes"])
+        result = rig.add("10.248.49.160", pi, self.path, ask=lambda prompt: next(answers))
+        self.assertFalse(result.ok)
+        self.assertIn("power it off", result.message)
+        self.assertIn(("is_alive", "10.248.49.131"), pi.calls)
+        self.assertNotIn(("write_identity", "d5-daylight"), pi.calls)
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_with_no_terminal_and_no_name_it_prints_the_command_to_rerun_and_leaves_the_pi_alone(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record=None))
+
+        def ask(prompt):
+            raise AssertionError("there is no terminal to ask on")
+
+        result = rig.add("10.248.49.131", pi, self.path, ask=ask, has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertIn("make add IP=10.248.49.131 NAME=d5-daylight", result.message)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+
+    def test_name_given_up_front_needs_no_terminal(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="standard", eth_mac=D5_ETH,
+                                wlan_mac=D5_WLAN, record=None))
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, name="d5-daylight", has_terminal=False)
+        self.assertTrue(result.ok)
+        self.assertEqual(pi.calls, ["connect", "facts", ("write_identity", "d5-daylight")])
+
+    def test_a_takeover_cannot_be_confirmed_without_a_terminal_so_it_stops(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial="0123456789abcdef", hostname="raspberrypi", eth_mac="d8:3a:dd:00:00:03",
+                                wlan_mac="d8:3a:dd:00:00:04", record=None))
+        result = rig.add("10.248.49.160", pi, self.path, ask=None, name="d5-daylight", has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertIn("d5-daylight", result.message)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
 
 
 class PlanTests(unittest.TestCase):
