@@ -147,6 +147,11 @@ def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
     facts = pi.facts()
     cache = load_cache(cache_path)
     todo = plan(facts, cache)
+    event = "add"
+    if facts.record and name and name != facts.record["name"]:
+        # A NAME= typed on the command line is the operator's decision: rename the Pi.
+        todo = Plan(name=None, question="Name for this rig?", default=None)
+        event = f"rename from {facts.record['name']}"
     final = todo.name
     if todo.question:
         shown = f"{todo.question} [{todo.default}]: " if todo.default else f"{todo.question} "
@@ -166,7 +171,7 @@ def add(ip: str, pi, cache_path: str, *, ask, name: str | None = None,
         if decision.stop:
             return Result(ok=False, message=decision.stop)
         final = decision.name
-        pi.write_identity(final)
+        pi.write_identity(final, event=event)
     save_entry(cache_path, final, ip=ip, serial=facts.serial,
                eth_mac=facts.eth_mac, wlan_mac=facts.wlan_mac)
     return Result(ok=True, message=f"READY: {final} at {ip}")
@@ -229,9 +234,10 @@ class RealPi:
                        record=record if isinstance(record, dict) and record.get("name") else None,
                        eth_mac=values.get("eth", "").lower(), wlan_mac=values.get("wlan", "").lower())
 
-    def write_identity(self, name: str) -> None:
+    def write_identity(self, name: str, event: str = "add") -> None:
         done = subprocess.run(["ansible-playbook", str(ROOT / "playbooks" / "identity.yml"),
-                               "-e", f"rig_name={name}", "-e", f"rig_ip={self.ip}"], cwd=ROOT)
+                               "-e", f"rig_name={name}", "-e", f"rig_ip={self.ip}",
+                               "-e", f"rig_event={event}"], cwd=ROOT)
         if done.returncode != 0:
             raise SystemExit("The Pi could not be named. The reason is in the red message above.")
 

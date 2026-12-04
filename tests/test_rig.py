@@ -81,6 +81,7 @@ class FakePi:
         self.facts_value = facts
         self.old_pi_answers = old_pi_answers
         self.calls = []
+        self.events = []
 
     def is_alive(self, ip):
         self.calls.append(("is_alive", ip))
@@ -93,8 +94,9 @@ class FakePi:
         self.calls.append("facts")
         return self.facts_value
 
-    def write_identity(self, name):
+    def write_identity(self, name, event="add"):
         self.calls.append(("write_identity", name))
+        self.events.append(event)
 
 
 D5_ETH, D5_WLAN = "88:a2:9e:2e:b1:e0", "88:a2:9e:2e:b1:e2"
@@ -208,6 +210,45 @@ class AddTests(unittest.TestCase):
         result = rig.add("10.248.49.160", pi, self.path, ask=None, name="d5-daylight", has_terminal=False)
         self.assertFalse(result.ok)
         self.assertIn("d5-daylight", result.message)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_name_given_for_a_pi_with_a_record_renames_it(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = FakePi(rig.PiFacts(serial=D5_SERIAL, hostname="d5-daylight", eth_mac=D5_ETH, wlan_mac=D5_WLAN,
+                                record={"name": "d5-daylight", "serial": D5_SERIAL}))
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, name="t2-extreme", has_terminal=False)
+        self.assertTrue(result.ok)
+        self.assertIn(("write_identity", "t2-extreme"), pi.calls)
+        self.assertEqual(pi.events, ["rename from d5-daylight"])
+        self.assertEqual(rig.load_cache(self.path), {"t2-extreme": D5_SERIAL})
+
+    def _pi_with_record(self, name="d5-daylight", serial=D5_SERIAL):
+        return FakePi(rig.PiFacts(serial=serial, hostname=name, eth_mac=D5_ETH, wlan_mac=D5_WLAN,
+                                  record={"name": name, "serial": serial}))
+
+    def test_a_refused_name_for_a_pi_with_a_record_changes_nothing(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = self._pi_with_record()
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, name="pi", has_terminal=False)
+        self.assertFalse(result.ok)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+        self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
+
+    def test_the_name_it_already_has_changes_nothing_on_the_pi(self):
+        pi = self._pi_with_record()
+        result = rig.add("10.248.49.131", pi, self.path, ask=None, name="d5-daylight", has_terminal=False)
+        self.assertTrue(result.ok)
+        self.assertEqual(pi.calls, ["connect", "facts"])
+
+    def test_renaming_to_a_name_another_pi_holds_needs_a_terminal_so_it_stops(self):
+        with open(self.path, "w") as f:
+            f.write(REAL_LOCAL_YML)
+        pi = self._pi_with_record(name="s8-standard", serial="aaaa0000bbbb1111")
+        result = rig.add("10.248.49.150", pi, self.path, ask=None, name="d5-daylight", has_terminal=False)
+        self.assertFalse(result.ok)
         self.assertEqual(pi.calls, ["connect", "facts"])
         self.assertEqual(rig.load_cache(self.path), {"d5-daylight": D5_SERIAL})
 
