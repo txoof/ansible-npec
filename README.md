@@ -72,3 +72,7 @@ make <target> [HOST=npec-rig-01 | IP=192.168.1.50] [BATCH=1] [ARGS="--check --di
 ## Developing this repo
 
 `make lint` runs a syntax check of every playbook and `ansible-lint` (profile in [`.ansible-lint`](.ansible-lint)). Test changes on the dev rig before deploying, and never against a rig in the middle of an experiment.
+
+## License
+
+MIT. See LICENSE.
