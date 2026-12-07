@@ -2,3 +2,6 @@
 # Internal values derived from the settings in group_vars/all/main.yml. Not meant to be changed.
 npec_rig_home: "/home/{{ rig_user }}"
 npec_rig_uv: "{{ npec_rig_home }}/.local/bin/uv"
+# Outside the app checkout on purpose: the guard has to run when the checkout is an old one (#347).
+npec_rig_guard_dir: /usr/local/lib/npec-rig
+npec_rig_guard: "{{ npec_rig_guard_dir }}/schema_guard.py"

@@ -1,0 +1,35 @@
+---
+# Included by the "Wait for npec-rig" handler. Waits up to 60 s for the app's health page and
+# stops at once when the service has failed, for example the schema guard's exit 78 (rig.db newer
+# than the code, #347), then fails with the end of the journal. No block/rescue: a rescue in a
+# file included from a handler does not run.
+- name: Poll the health page
+  ansible.builtin.shell:
+    cmd: |
+      for i in $(seq 30); do
+        curl -fs --max-time 5 -o /dev/null http://127.0.0.1:{{ npec_rig_port }}/camera/health && exit 0
+        systemctl is-failed --quiet npec-rig && exit 2
+        sleep 2
+      done
+      exit 1
+    executable: /bin/bash
+  register: npec_rig_poll
+  changed_when: false
+  failed_when: false
+
+- name: Read the end of the app's journal
+  ansible.builtin.command:
+    cmd: journalctl -u npec-rig --no-pager -n 10
+  register: npec_rig_journal
+  changed_when: false
+  failed_when: false
+  when: npec_rig_poll.rc != 0
+
+- name: Stop, naming the reason
+  ansible.builtin.fail:
+    msg: |
+      npec-rig did not come up ({{ 'service failed' if npec_rig_poll.rc == 2 else 'no answer in 60 s' }}).
+      If the journal says rig.db is newer than the code, deploy a version at least as new
+      (make update-app HOST=<rig> ARGS="-e npec_rig_version=<ref>"). Last journal lines:
+      {{ npec_rig_journal.stdout | default('') }}
+  when: npec_rig_poll.rc != 0
