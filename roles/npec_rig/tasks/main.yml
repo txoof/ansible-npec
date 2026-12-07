@@ -79,6 +79,26 @@
   changed_when: true
   notify: Restart npec-rig
 
+# The service runs the app through this guard (#347): when rig.db is newer than the checked-out
+# code it stops with status 78 and a message, instead of restart-looping. It lives outside the
+# checkout so it still runs when the checkout is an old one.
+- name: Make the folder for the schema guard
+  ansible.builtin.file:
+    path: "{{ npec_rig_guard_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the schema guard
+  ansible.builtin.copy:
+    src: schema_guard.py
+    dest: "{{ npec_rig_guard }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart npec-rig
+
 - name: Install the npec-rig service
   ansible.builtin.template:
     src: npec-rig.service.j2

@@ -30,9 +30,5 @@
   notify: Wait for npec-rig
 
 - name: Wait for npec-rig
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ npec_rig_port }}/camera/health"
-  register: npec_rig_up
-  until: npec_rig_up.status == 200
-  retries: 30
-  delay: 2
+  # In tasks/wait.yml: stops early when the service has failed and shows the journal (#347).
+  ansible.builtin.include_tasks: wait.yml

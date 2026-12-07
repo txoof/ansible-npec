@@ -1,6 +1,6 @@
 # Managed by ansible-npec (roles/npec_rig). Keep in step with deploy/npec-rig.service in
 # txoof/npec-camera-rig: same settings, except user, folder, port and environment come from vars.
-# Synced with app commit 8698a7e (#344).
+# Synced with app commit 523c6ba (#347).
 # Drop-ins in /etc/systemd/system/npec-rig.service.d/ (for example replay.conf) are never
 # touched by this role.
 [Unit]
@@ -22,10 +22,13 @@ WorkingDirectory={{ npec_rig_dir }}
 {% for name, value in npec_rig_env | dictsort %}
 Environment="{{ name }}={{ value }}"
 {% endfor %}
-ExecStart={{ npec_rig_dir }}/.venv/bin/uvicorn npec_rig.app:app --host 0.0.0.0 --port {{ npec_rig_port }} --timeout-graceful-shutdown 5
+ExecStart={{ npec_rig_dir }}/.venv/bin/python {{ npec_rig_guard }} {{ npec_rig_dir }}/.venv/bin/uvicorn npec_rig.app:app --host 0.0.0.0 --port {{ npec_rig_port }} --timeout-graceful-shutdown 5
 # Restarted after any exit, not only a crash: an app that stops by itself would stop the
 # experiment's photos without a word (#62). `systemctl stop` still stops it.
 Restart=always
+# schema_guard.py exits 78 when rig.db is newer than the code (#347). Restarting cannot fix that,
+# so systemd leaves the service failed, with the guard's message in the journal.
+RestartPreventExitStatus=78
 RestartSec=5
 # SIGTERM (the systemd default, stated on purpose) lets the app close the camera cleanly. Never
 # SIGINT: a second one skips the app's shutdown and leaves the camera open (#139).
